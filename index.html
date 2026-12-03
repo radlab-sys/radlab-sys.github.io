@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Tools – narzędzia analizy terenu</title>
+<style>
+  :root{--dark:#1f251d;--panel:#272e24;--paper:#efebdf;--accent:#c9a24a;--muted:#bdb8a8;--line:#3a4236}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--dark);color:var(--paper);font-family:system-ui,"Segoe UI",Arial,sans-serif;min-height:100vh;display:flex;flex-direction:column}
+  header{padding:56px 24px 28px;max-width:960px;margin:0 auto;width:100%}
+  h1{font-size:44px;margin:0;color:var(--accent);letter-spacing:2px}
+  .sub{color:var(--muted);font-size:18px;margin-top:8px}
+  main{max-width:960px;margin:0 auto;padding:0 24px 48px;width:100%}
+  h2{font-size:15px;text-transform:uppercase;letter-spacing:2px;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:8px;margin:36px 0 16px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:6px;padding:20px;text-decoration:none;color:var(--paper);display:flex;flex-direction:column;gap:8px;transition:transform .15s,border-color .15s}
+  a.card:hover{transform:translateY(-2px);border-color:var(--accent)}
+  .card h3{margin:0;font-size:20px}
+  .card p{margin:0;color:var(--muted);font-size:14px;line-height:1.45}
+  .tag{align-self:flex-start;font-size:12px;padding:3px 8px;border-radius:4px;background:#3a4236;color:var(--accent)}
+  .card.soon{opacity:.55}
+  footer{margin-top:auto;padding:20px 24px;color:var(--muted);font-size:12px;text-align:center;border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header>
+  <h1>TOOLS</h1>
+  <div class="sub">Narzędzia analizy terenu i rozpoznania geograficznego</div>
+</header>
+<main>
+  <h2>Narzędzia chronione hasłem</h2>
+  <div class="grid">
+    <a class="card" href="geolens/">
+      <span class="tag">🔒 hasło</span>
+      <h3>GeoLens</h3>
+      <p>Analiza terenu, infrastruktury i pogody dla rejonu zainteresowania.</p>
+    </a>
+    <div class="card soon">
+      <span class="tag">w budowie</span>
+      <h3>OCOKA</h3>
+      <p>Ocena terenu: Observation, Cover &amp; Concealment, Obstacles, Key Terrain, Avenues of Approach.</p>
+    </div>
+  </div>
+
+  <h2>Narzędzia publiczne</h2>
+  <div class="grid">
+    <div class="card soon">
+      <span class="tag">wkrótce</span>
+      <h3>Kalkulator MGRS</h3>
+      <p>Przeliczanie współrzędnych MGRS ↔ WGS84 ↔ PL-1992.</p>
+    </div>
+  </div>
+</main>
+<footer>Dane: © GUGiK, © OpenStreetMap contributors (ODbL), Open-Meteo</footer>
+</body>
+</html>
