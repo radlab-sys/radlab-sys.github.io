@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>OCOKA – analiza terenu</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/proj4@2.23.0/dist/proj4.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@turf/turf@7.5.1/turf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/osmtogeojson@3.0.0-beta.5/osmtogeojson.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pptxgenjs@4.0.1/dist/pptxgen.bundle.js"></script>
+<link rel="stylesheet" href="../assets/theme.css">
+<style>
+html,body{height:100%;overflow:hidden}
+#app{position:relative;height:100vh}
+#map{position:absolute;inset:0;z-index:0}
+#side{position:absolute;z-index:500;top:12px;left:12px;bottom:12px;width:420px;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);overflow:hidden}
+.side-head{padding:14px 18px 0;border-bottom:1px solid var(--line)}
+.back{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);text-decoration:none}
+.back:hover{color:var(--accent)}
+.title-row{display:flex;align-items:baseline;gap:10px;margin:6px 0 2px}
+h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.01em}
+.ver{font-size:12px;color:var(--faint)}
+.lead{font-size:13px;color:var(--muted);margin:0 0 12px}
+.steps{display:flex;gap:2px}
+.steps button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;background:none;border:0;border-bottom:2px solid transparent;border-radius:0;padding:10px 4px 11px;font:600 13px var(--font);color:var(--muted);cursor:pointer;box-shadow:none}
+.steps button:hover{color:var(--text);background:none;border-color:transparent}
+.steps button.act:hover{color:var(--accent);border-bottom-color:var(--accent)}
+.steps button.act{color:var(--accent);border-bottom-color:var(--accent)}
+.steps .n{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;background:var(--bg-2);color:var(--muted)}
+.steps button.act .n{background:var(--accent);color:#fff}
+.steps button.done .n{background:var(--ok-bg);color:var(--ok)}
+.side-body{flex:1;overflow-y:auto;padding:16px 18px 20px}
+.step{display:none}.step.act{display:block}
+h2{font-size:16px;font-weight:650;margin:0 0 4px}
+h3{font-size:13px;font-weight:650;margin:20px 0 2px;color:var(--text)}
+.sub{color:var(--muted);font-size:13px;margin:0 0 4px}
+#side label{display:block;font-size:12.5px;font-weight:500;color:var(--muted);margin:12px 0 5px}
+input,select,textarea{width:100%;background:var(--surface);color:var(--text);border:1px solid var(--line-2);border-radius:8px;padding:8px 10px;font:inherit;font-size:14px;outline:none;transition:border-color .12s,box-shadow .12s}
+input:hover,select:hover,textarea:hover{border-color:var(--faint)}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-bg)}
+textarea{min-height:180px;font:12.5px/1.55 var(--mono);resize:vertical}
+.row{display:flex;gap:8px;align-items:flex-end}.row>*{flex:1}
+button{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--surface);color:var(--text);border:1px solid var(--line-2);border-radius:8px;padding:8px 12px;font:500 13px var(--font);cursor:pointer;transition:background .12s,border-color .12s}
+button:hover{background:var(--bg);border-color:var(--faint)}
+button.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.pri:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+button.big{width:100%;padding:11px 14px;font-size:14px}
+button.ghost{border-color:transparent;background:none;color:var(--accent);padding:6px 8px}
+button.ghost:hover{background:var(--accent-bg)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.on{background:var(--accent-bg);border-color:var(--accent);color:var(--accent)}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.tools{display:flex;flex-wrap:wrap;gap:2px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
+.next{margin-top:22px}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:4px;background:var(--bg-2);border-radius:10px;margin:2px 0 16px}
+.tab{text-align:center;padding:6px 0 5px;border-radius:7px;cursor:pointer;color:var(--muted);user-select:none}
+.tab b{display:block;font-size:15px;font-weight:700;line-height:1.2}
+.tab span{display:block;font-size:10.5px;font-weight:500}
+.tab:hover{color:var(--text)}
+.tab.act{background:var(--surface);color:var(--accent);box-shadow:var(--shadow-sm)}
+.tab.dis{opacity:.4;cursor:not-allowed}
+.msg{font-size:13px;color:var(--muted);margin-top:8px;min-height:0}
+.msg:empty{display:none}
+.msg.err{color:var(--bad);background:var(--bad-bg);padding:8px 10px;border-radius:8px}
+.msg.ok{color:var(--ok);background:var(--ok-bg);padding:8px 10px;border-radius:8px}
+.note{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:10px 12px;font-size:12.5px;margin-top:14px}
+.ctx{margin-top:18px;border:1px solid var(--line);border-radius:var(--r);padding:0 12px}
+.ctx summary{cursor:pointer;padding:10px 0;font-size:13px;font-weight:600;list-style:none;display:flex;justify-content:space-between}
+.ctx summary::-webkit-details-marker{display:none}
+.ctx summary::after{content:"+";color:var(--muted)}
+.ctx[open] summary::after{content:"–"}
+.ctx[open]{padding-bottom:12px}
+table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:12px}
+th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;background:var(--bg)}
+td input,td select{padding:3px 6px;font-size:12px;border-radius:6px;margin-top:2px}
+td button{padding:2px 7px;font-size:12px}
+.mono{font-family:var(--mono);font-size:12px}
+.qa{color:var(--warn)}
+.stat{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
+.stat div{background:var(--bg);border-radius:10px;padding:9px 4px;text-align:center}
+.stat b{display:block;font-size:19px;font-weight:700;color:var(--text)}
+.stat span{font-size:11px;color:var(--muted)}
+.conv{font-size:13px;margin-top:8px}
+.conv div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:6px 0}
+.conv span{color:var(--muted)}.conv b{color:var(--text);font-weight:600}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px}
+.opts label{display:flex!important;gap:8px;align-items:center;margin:4px 0!important;color:var(--text)!important;font-weight:400!important}
+.opts input{width:auto}
+input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
+.foot{font-size:11.5px;color:var(--faint);padding:10px 18px;border-top:1px solid var(--line)}
+.lbl{background:#fff;color:var(--text);border:1px solid var(--line-2);border-radius:6px;padding:1px 6px;font:600 11.5px var(--mono);white-space:nowrap;box-shadow:var(--shadow-sm)}
+.lbl.k-woodland{border-color:#3f9b2f}.lbl.k-river,.lbl.k-water{border-color:#2f7fd8}.lbl.k-bridge{border-color:#c026d3}.lbl.k-power{border-color:#ea7a1a}
+.gridlbl{color:#1d4ed8;font:700 10px Consolas,monospace;text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap}
+.mlbl{background:var(--f,#cfe8fb);color:#111827;border:1.5px solid #1f2d3d;border-radius:2px;padding:1px 6px;font:700 12px "Segoe UI",Arial,sans-serif;white-space:nowrap;margin:-30px 0 0 10px;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.leaflet-container{background:#e9edf1;cursor:crosshair;font-family:var(--font)}
+.mute .leaflet-tile-pane{filter:grayscale(.85) brightness(1.12) contrast(.8)}
+.leaflet-bar,.leaflet-control-layers{border:1px solid var(--line)!important;border-radius:10px!important;box-shadow:var(--shadow-md)!important;overflow:hidden}
+.leaflet-bar a{color:var(--text)!important}
+.leaflet-control-layers-expanded{padding:10px 12px!important;font-size:13px}
+.leaflet-control-layers label{display:flex;align-items:center;margin:2px 0}
+.leaflet-control-layers input{width:auto;margin-right:6px}
+.leaflet-popup-content-wrapper{border-radius:10px}
+.leaflet-control-scale-line{background:rgba(255,255,255,.85);border-color:var(--text)}
+.leaflet-control button{box-shadow:var(--shadow-md);border-color:var(--line)}
+::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:4px}::-webkit-scrollbar-track{background:transparent}
+@media (min-width:821px){.leaflet-left{left:444px}}
+@media (max-width:820px){
+  #side{top:auto;left:0;right:0;bottom:0;width:auto;height:56vh;border-radius:var(--r-lg) var(--r-lg) 0 0}
+  .leaflet-bottom{bottom:56vh}
+  .lead,.ver{display:none}
+  .side-head{padding-top:10px}
+  .title-row{margin:2px 0 0}
+  .steps button{font-size:12.5px;padding:8px 2px 9px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="map"></div>
+<aside id="side">
+  <div class="side-head">
+    <a class="back" href="../"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Radlab tools</a>
+    <div class="title-row"><h1>OCOKA</h1><span class="ver">v2.5</span></div>
+    <p class="lead">Analiza terenu wokół obiektu. Dane zostają w przeglądarce.</p>
+    <nav class="steps">
+      <button data-step="1" class="act"><span class="n">1</span>Obiekt</button>
+      <button data-step="2"><span class="n">2</span>Analiza</button>
+      <button data-step="3"><span class="n">3</span>Punkty</button>
+      <button data-step="4"><span class="n">4</span>Eksport</button>
+    </nav>
+  </div>
+
+  <div class="side-body">
+  <!-- KROK 1 -->
+  <section class="step act" data-step="1">
+    <h2>Obiekt i rejon</h2>
+    <p class="sub">Wpisz współrzędne albo wskaż punkt na mapie.</p>
+    <label for="objName">Nazwa obiektu</label>
+    <input id="objName" placeholder="OBJ Alpha">
+    <label for="objMgrs">Współrzędne (MGRS, WGS84 lub PL-1992)</label>
+    <input id="objMgrs" class="mono" placeholder="34U AB 12345 67890">
+    <div class="row">
+      <div><label for="radius">Promień rejonu [km]</label><input id="radius" type="number" min="0.5" max="15" step="0.5" value="3"></div>
+      <div><button id="pickObj" style="width:100%">Wskaż na mapie</button></div>
+    </div>
+    <div class="btns"><button class="pri big" id="setObj">Ustaw obiekt</button></div>
+    <div class="msg" id="objMsg"></div>
+
+    <details class="ctx">
+      <summary>Kontekst zadania</summary>
+      <label for="enemyDir">Kierunek spodziewanego przeciwnika</label>
+      <select id="enemyDir"><option value="">nieokreślony</option><option>N</option><option>NE</option><option>E</option><option>SE</option><option>S</option><option>SW</option><option>W</option><option>NW</option></select>
+      <label for="task">Rodzaj zadania</label>
+      <select id="task"><option value="defend">obrona obiektu</option><option value="attack">natarcie / opanowanie</option><option value="recon">rozpoznanie</option></select>
+      <label for="mlc">Klasa pojazdów (MLC) [t]</label>
+      <input id="mlc" type="number" value="40">
+    </details>
+
+    <button class="next big" data-goto="2">Dalej: analiza →</button>
+  </section>
+
+  <!-- KROK 2 -->
+  <section class="step" data-step="2">
+    <div class="tabs">
+      <div class="tab dis" title="Observation – wkrótce"><b>O</b><span>Obserwacja</span></div>
+      <div class="tab act" data-mod="C" title="Cover &amp; Concealment"><b>C</b><span>Ukrycie</span></div>
+      <div class="tab" data-mod="O" title="Obstacles"><b>O</b><span>Przeszkody</span></div>
+      <div class="tab" data-mod="K" title="Key Terrain"><b>K</b><span>Kluczowy</span></div>
+      <div class="tab" data-mod="A" title="Avenues of Approach"><b>A</b><span>Podejścia</span></div>
+    </div>
+
+    <div class="pan" id="panC">
+      <h2>Cover &amp; Concealment</h2>
+      <p class="sub">Lasy, sady, zarośla i zabudowa w rejonie: udział procentowy, sektory wokół obiektu i największe kompleksy z MGRS i wysokością.</p>
+      <div class="btns"><button class="pri big" id="runC" disabled>Uruchom analizę C</button></div>
+      <div class="msg" id="cMsg"></div>
+      <div id="cOut" style="display:none">
+        <div class="stat">
+          <div><b id="sWood">–</b><span>las %</span></div>
+          <div><b id="sOrch">–</b><span>sady %</span></div>
+          <div><b id="sBuilt">–</b><span>zabudowa %</span></div>
+          <div><b id="sOpen">–</b><span>otwarty %</span></div>
+        </div>
+        <table id="sectTab"></table>
+        <table id="cTab"></table>
+        <h3>Dodaj obiekt ręcznie</h3>
+        <div class="row" style="margin-top:6px"><select id="addKindC"></select><input id="addNameC" placeholder="nazwa (opcjonalnie)"></div>
+        <div class="btns"><button id="addC">+ Rysuj na mapie</button><button id="finishC" class="pri" style="display:none">Zakończ rysowanie</button></div>
+        <h3>Wnioski (EN, do edycji)</h3>
+        <textarea id="cText"></textarea>
+        <div class="btns"><button class="pri" id="pptC">Slajd C (PPTX)</button></div>
+        <div class="tools"><button class="ghost" id="copyCText">Kopiuj wnioski</button><button class="ghost" id="copyC">Kopiuj tabelę</button><button class="ghost" id="mapC">Kopiuj mapę</button><button class="ghost" id="regenC">Generuj ponownie</button></div>
+      </div>
+    </div>
+
+    <div class="pan" id="panO" style="display:none">
+      <h2>Obstacles</h2>
+      <p class="sub">Cieki, zbiorniki, mokradła, mosty (nośność wobec MLC), linie energetyczne, kolej i drogi ekspresowe.</p>
+      <div class="btns"><button class="pri big" id="runO" disabled>Uruchom analizę O</button></div>
+      <div class="msg" id="oMsg"></div>
+      <div id="oOut" style="display:none">
+        <table id="oTab"></table>
+        <h3>Dodaj obiekt ręcznie</h3>
+        <div class="row" style="margin-top:6px"><select id="addKindO"></select><input id="addNameO" placeholder="nazwa (opcjonalnie)"></div>
+        <div class="btns"><button id="addO">+ Rysuj na mapie</button><button id="finishO" class="pri" style="display:none">Zakończ rysowanie</button></div>
+        <h3>Wnioski (EN, do edycji)</h3>
+        <textarea id="oText"></textarea>
+        <div class="btns"><button class="pri" id="pptO">Slajd O (PPTX)</button></div>
+        <div class="tools"><button class="ghost" id="copyOText">Kopiuj wnioski</button><button class="ghost" id="copyO">Kopiuj tabelę</button><button class="ghost" id="mapO">Kopiuj mapę</button><button class="ghost" id="regenO">Generuj ponownie</button></div>
+      </div>
+    </div>
+
+    <div class="pan" id="panK" style="display:none">
+      <h2>Key Terrain</h2>
+      <p class="sub">Dominujące wzniesienia z NMT GUGiK oraz przeprawy i węzły dróg z analiz O i A. Najlepiej uruchomić po O i A. Wnioski zależą od rodzaju zadania z kroku 1.</p>
+      <div class="btns"><button class="pri big" id="runK" disabled>Uruchom analizę K</button></div>
+      <div class="msg" id="kMsg"></div>
+      <div id="kOut" style="display:none">
+        <div class="stat">
+          <div><b id="kMin">–</b><span>min [m]</span></div>
+          <div><b id="kMax">–</b><span>max [m]</span></div>
+          <div><b id="kObj">–</b><span>OBJ [m]</span></div>
+          <div><b id="kRel">–</b><span>deniwelacja</span></div>
+        </div>
+        <table id="kTab"></table>
+        <h3>Dodaj teren kluczowy ręcznie</h3>
+        <div class="row" style="margin-top:6px"><select id="addKindK"></select><input id="addNameK" placeholder="nazwa (opcjonalnie)"></div>
+        <div class="btns"><button id="addK">+ Wskaż na mapie</button><button id="finishK" class="pri" style="display:none">Zakończ rysowanie</button></div>
+        <h3>Wnioski (EN, do edycji)</h3>
+        <textarea id="kText"></textarea>
+        <div class="btns"><button class="pri" id="pptK">Slajd K (PPTX)</button></div>
+        <div class="tools"><button class="ghost" id="copyKText">Kopiuj wnioski</button><button class="ghost" id="copyK">Kopiuj tabelę</button><button class="ghost" id="mapK">Kopiuj mapę</button><button class="ghost" id="regenK">Generuj ponownie</button></div>
+      </div>
+    </div>
+
+    <div class="pan" id="panA" style="display:none">
+      <h2>Avenues of Approach</h2>
+      <p class="sub">Trasy od obiektu do granicy rejonu po sieci dróg i choke pointy: rozwidlenia, mosty, przejazdy, przejścia przez las.</p>
+      <div class="opts" style="margin-top:8px"><label><input type="checkbox" id="aTracks"> drogi gruntowe</label><label>maks. tras <input id="aMax" type="number" value="6" min="1" max="10" style="width:64px"></label></div>
+      <div class="btns"><button class="pri big" id="runA" disabled>Uruchom analizę A</button></div>
+      <div class="msg" id="aMsg"></div>
+      <div id="aOut" style="display:none">
+        <table id="aTab"></table>
+        <h3>Dodaj obiekt ręcznie</h3>
+        <div class="row" style="margin-top:6px"><select id="addKindA"></select><input id="addNameA" placeholder="nazwa (opcjonalnie)"></div>
+        <div class="btns"><button id="addA">+ Rysuj na mapie</button><button id="finishA" class="pri" style="display:none">Zakończ rysowanie</button></div>
+        <h3>Wnioski (EN, do edycji)</h3>
+        <textarea id="aText"></textarea>
+        <div class="btns"><button class="pri" id="pptA">Slajd A (PPTX)</button></div>
+        <div class="tools"><button class="ghost" id="copyAText">Kopiuj wnioski</button><button class="ghost" id="copyA">Kopiuj tabelę</button><button class="ghost" id="mapA">Kopiuj mapę</button><button class="ghost" id="regenA">Generuj ponownie</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- KROK 3 -->
+  <section class="step" data-step="3">
+    <h2>Punkty własne</h2>
+    <p class="sub">Wybierz typ i klikaj na mapie, żeby dodać punkty.</p>
+    <div class="row" style="margin-top:10px">
+      <select id="ptType">
+        <option>Own OP</option><option>Enemy OP</option><option>Choke point</option><option>Bridge</option>
+        <option>Key terrain</option><option>Obstacle</option><option>Woodland</option><option>Other</option>
+      </select>
+      <button id="addPt">Dodaj na mapie</button>
+    </div>
+    <table id="ptTab"></table>
+    <div class="tools"><button class="ghost" id="copyPt">Kopiuj tabelę (PowerPoint)</button></div>
+
+    <h2 style="margin-top:28px">Przelicznik współrzędnych</h2>
+    <label for="convIn">MGRS, „lat, lon” albo PL-1992 „x y”</label>
+    <input id="convIn" class="mono" placeholder="34U AB 12345 67890">
+    <div class="conv" id="convOut"></div>
+  </section>
+
+  <!-- KROK 4 -->
+  <section class="step" data-step="4">
+    <h2>Eksport</h2>
+    <p class="sub">Wszystkie analizy na slajdach albo zapis projektu na dysk.</p>
+    <div class="btns"><button class="pri big" id="pptAll">Slajdy C + O + K + A (PPTX)</button></div>
+    <h3>Mapa na slajdzie</h3>
+    <div class="opts">
+      <label><input type="checkbox" id="autoFrame" checked> automatyczny kadr</label>
+      <label><input type="checkbox" id="optAO" checked> granica rejonu</label>
+      <label><input type="checkbox" id="optRings" checked> pierścienie co 1 km</label>
+      <label><input type="checkbox" id="optGrid"> siatka MGRS</label>
+      <label><input type="checkbox" id="optLegend" checked> legenda</label>
+      <label><input type="checkbox" id="optScale" checked> skala i strzałka N</label>
+    </div>
+    <h3>Projekt</h3>
+    <div class="btns">
+      <button id="saveProj">Zapisz projekt (.json)</button>
+      <button id="loadProj">Wczytaj projekt</button>
+      <button id="expGeo">Eksport GeoJSON</button>
+    </div>
+    <input type="file" id="fileIn" accept=".json,.geojson" style="display:none">
+    <div class="note">Bez automatycznego kadru slajd pokaże aktualny widok mapy. Podkład GUGiK może nie dać się skopiować, wtedy użyj OSM. Projekt zapisuje się tylko na Twoim dysku: nie wgrywaj plików projektów do repozytorium.</div>
+  </section>
+  </div>
+
+  <div class="foot">© OpenStreetMap contributors (ODbL), © GUGiK. Wyniki z OSM sprawdź na ortofotomapie przed użyciem.</div>
+</aside>
+</div>
+
+<script>
+(function(){
+  const steps=[...document.querySelectorAll('.steps button')], secs=[...document.querySelectorAll('section.step')], body=document.querySelector('.side-body');
+  function go(n){ n=String(n); steps.forEach(b=>b.classList.toggle('act',b.dataset.step===n)); secs.forEach(s=>s.classList.toggle('act',s.dataset.step===n)); body.scrollTop=0; }
+  steps.forEach(b=>b.onclick=()=>go(b.dataset.step));
+  document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>go(b.dataset.goto));
+  const om=document.getElementById('objMsg');
+  new MutationObserver(()=>steps[0].classList.toggle('done',om.classList.contains('ok'))).observe(om,{attributes:true,attributeFilter:['class']});
+})();
+</script>
+
+<script>
+'use strict';
+// ---------- Układy współrzędnych ----------
+proj4.defs('EPSG:2180','+proj=tmerc +lat_0=0 +lon_0=19 +k=0.9993 +x_0=500000 +y_0=-5300000 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs');
+const MGRS = proj4.mgrs;
+const DIRS = ['N','NE','E','SE','S','SW','W','NW'];
+
+function fmtMgrs(s){ // 34UAB1234567890 -> 34U AB 12345 67890
+  const m = /^(\d{1,2}[A-Z])([A-Z]{2})(\d*)$/.exec(s.replace(/\s/g,'').toUpperCase());
+  if(!m) return s; const d=m[3], h=d.length/2;
+  return `${m[1]} ${m[2]} ${d.slice(0,h)} ${d.slice(h)}`;
+}
+function toMgrs(lat,lon){ return fmtMgrs(MGRS.forward([lon,lat],5)); }
+function fromMgrs(s){ const p = MGRS.toPoint(s.replace(/\s/g,'').toUpperCase()); return {lat:p[1],lon:p[0]}; }
+function toPL(lat,lon){ const [e,n]=proj4('EPSG:4326','EPSG:2180',[lon,lat]); return {x:n,y:e}; } // x=northing, y=easting
+function fromPL(x,y){ const [lon,lat]=proj4('EPSG:2180','EPSG:4326',[y,x]); return {lat,lon}; }
+function parseAny(s){
+  s=s.trim(); if(!s) return null;
+  if(/^\d{1,2}\s*[A-Za-z]\s*[A-Za-z]{2}/.test(s)) return fromMgrs(s);
+  const n = s.replace(/[;,]/g,' ').split(/\s+/).map(Number).filter(v=>!isNaN(v));
+  if(n.length!==2) return null;
+  if(Math.abs(n[0])<=90 && Math.abs(n[1])<=180) return {lat:n[0],lon:n[1]};
+  return fromPL(n[0],n[1]);
+}
+function card(b){ return DIRS[Math.round(((b%360)+360)%360/45)%8]; }
+function distBrg(lat,lon){
+  if(!S.obj) return {d:null,b:null};
+  const a=turf.point([S.obj.lon,S.obj.lat]), p=turf.point([lon,lat]);
+  return {d:turf.distance(a,p), b:(turf.bearing(a,p)+360)%360};
+}
+function dbTxt(lat,lon){ const r=distBrg(lat,lon); if(r.d===null) return '–';
+  return `${r.d.toFixed(1)} km ${card(r.b)} (${Math.round(r.b)}°)`; }
+const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ---------- Źródła danych ----------
+const OVERPASS = ['https://overpass.kumi.systems/api/interpreter','https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter'];
+async function overpass(q, onTry){
+  let last;
+  for(const url of OVERPASS){
+    onTry && onTry(url);
+    const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),70000);
+    try{
+      const r=await fetch(url,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl.signal});
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      return await r.json();
+    }catch(e){ last=e; } finally{ clearTimeout(to); }
+  }
+  throw new Error('Overpass niedostępny ('+(last&&last.message)+')');
+}
+async function nmtHeights(pts){ // pts: [{lat,lon}] -> [h|null]
+  const out=[];
+  for(let i=0;i<pts.length;i+=150){
+    const chunk=pts.slice(i,i+150).map(p=>{const q=toPL(p.lat,p.lon);return `${q.x.toFixed(1)} ${q.y.toFixed(1)}`;});
+    try{
+      const r=await fetch('https://services.gugik.gov.pl/nmt/?request=GetHByPointList&list='+encodeURIComponent(chunk.join(',')));
+      const t=await r.text();
+      const v=t.split(',').map(s=>s.trim().split(/\s+/)).filter(a=>a.length>=3).map(a=>parseFloat(a[2]));
+      chunk.forEach((_,k)=>out.push(isFinite(v[k])?v[k]:null));
+    }catch(e){ chunk.forEach(()=>out.push(null)); }
+  }
+  return out;
+}
+
+// ---------- Analiza C (czysta logika, bez mapy) ----------
+function classifyC(t){
+  if(t.landuse==='forest'||t.natural==='wood') return 'woodland';
+  if(t.landuse==='orchard'||t.landuse==='vineyard') return 'orchard';
+  if(t.natural==='scrub') return 'scrub';
+  if(['residential','industrial','commercial','retail','garages','farmyard'].includes(t.landuse)) return 'builtup';
+  return null;
+}
+function unionAll(list){
+  if(!list.length) return null;
+  try{ return list.length===1 ? list[0] : turf.union(turf.featureCollection(list)); }
+  catch(e){ // awaryjnie parami
+    let u=list[0]; for(let i=1;i<list.length;i++){ try{ u=turf.union(turf.featureCollection([u,list[i]]))||u; }catch(_){} } return u;
+  }
+}
+function analyzeC(osmJson, center, radiusKm){
+  const circle = turf.circle([center.lon,center.lat], radiusKm, {steps:96, units:'kilometers'});
+  const circleArea = turf.area(circle);
+  const gj = osmtogeojson(osmJson);
+  const byCls = {woodland:[],orchard:[],scrub:[],builtup:[]}, qa=[];
+  for(const f of gj.features){
+    if(!f.geometry || !/Polygon/.test(f.geometry.type)) continue;
+    const cls = classifyC(f.properties.tags||f.properties); if(!cls) continue;
+    let clip=null; try{ clip=turf.intersect(turf.featureCollection([f,circle])); }catch(e){ continue; }
+    if(!clip) continue;
+    // QA: podejrzana geometria (np. duży trójkąt z uszkodzonej relacji OSM)
+    const nv = turf.coordAll(f).length, a = turf.area(f);
+    if((a>500000 && nv<=6) || f.properties.tainted){
+      qa.push({id:f.properties.id||f.id, cls, ha:a/1e4, nv, tainted:!!f.properties.tainted});
+    }
+    byCls[cls].push(clip);
+  }
+  const U = {}; const pct={};
+  for(const k in byCls){ U[k]=unionAll(byCls[k]); pct[k]= U[k] ? turf.area(U[k])/circleArea*100 : 0; }
+  // sektory 8 x 45° – udział lasu (las + zarośla) w każdym sektorze
+  const coverU = unionAll([U.woodland,U.scrub].filter(Boolean));
+  const sectors = DIRS.map((d,i)=>{
+    const sec = turf.sector([center.lon,center.lat], radiusKm, i*45-22.5, i*45+22.5, {units:'kilometers',steps:32});
+    let w=0; if(coverU){ try{ const x=turf.intersect(turf.featureCollection([coverU,sec])); if(x) w=turf.area(x); }catch(e){} }
+    return {dir:d, pct: w/turf.area(sec)*100};
+  });
+  // kompleksy
+  function patches(u,cls,n){
+    if(!u) return [];
+    const polys = u.geometry.type==='Polygon' ? [u.geometry.coordinates] : u.geometry.coordinates;
+    return polys.map(c=>turf.polygon(c)).map(p=>{
+      const pt = turf.pointOnFeature(p).geometry.coordinates; // zawsze wewnątrz kompleksu
+      return {cls, cls0:cls, src:'osm', status:'auto', name:'', ha:turf.area(p)/1e4, lat:pt[1], lon:pt[0], geom:p};
+    }).sort((a,b)=>b.ha-a.ha).slice(0,n).filter(p=>p.ha>=1);
+  }
+  const list = [...patches(U.woodland,'woodland',5), ...patches(U.orchard,'orchard',3)];
+  return {circle, U, U0:{...U}, center, pct, sectors, list, qa, radiusKm,
+          open: Math.max(0,100-pct.woodland-pct.orchard-pct.scrub-pct.builtup)};
+}
+function cText(R, ctx){
+  const o = ctx.objName||'the OBJ', r=R.radiusKm, f=v=>Math.round(v);
+  const top = [...R.sectors].sort((a,b)=>b.pct-a.pct).filter(s=>s.pct>=15).slice(0,3).map(s=>s.dir);
+  const low = R.sectors.filter(s=>s.pct<5).map(s=>s.dir);
+  const W = R.list.filter(p=>p.cls==='woodland'&&p.status!=='rejected');
+  const L=[];
+  L.push(`C – COVER & CONCEALMENT (AO radius ${r} km around ${o})`);
+  L.push(`• Woodland covers ~${f(R.pct.woodland)}% of the AO`+(top.length?`, concentrated ${top.join('/')} of ${o}.`:'.'));
+  W.forEach(p=>L.push(`• ${p.code} ${p.name||'woodland'}, ${p.ha.toFixed(0)} ha, ${p.mgrs}, ${p.db}.`));
+  if(R.pct.orchard>=1) L.push(`• Orchards ~${f(R.pct.orchard)}% – seasonal concealment from ground observation, no protection from fire.`);
+  if(R.pct.scrub>=1)   L.push(`• Scrub ~${f(R.pct.scrub)}% – concealment for dismounted personnel only.`);
+  if(R.pct.builtup>=1) L.push(`• Built-up areas ~${f(R.pct.builtup)}% – cover and concealment in buildings.`);
+  L.push(`• Open ground ~${f(R.open)}% of the AO.`);
+  L.push('');
+  L.push('CONCLUSIONS');
+  if(ctx.enemyDir){
+    const s = R.sectors.find(x=>x.dir===ctx.enemyDir);
+    if(s.pct>=20) L.push(`• Enemy direction (${ctx.enemyDir}) offers concealed approach through woodland (~${f(s.pct)}% of sector) – priority for surveillance.`);
+    else L.push(`• Enemy direction (${ctx.enemyDir}) is largely open (~${f(s.pct)}% woodland) – approaches observable from ${o}.`);
+  }
+  if(W.length) L.push(`• ${W[0].code} is the main concealed area for staging, UAV launch or withdrawal – requires observation.`);
+  if(low.length) L.push(`• Sectors ${low.join('/')} lack concealment – movement there is exposed to observation.`);
+  if(R.pct.orchard>=1) L.push(`• Orchard concealment is seasonal – reduced in winter (leaf-off).`);
+  L.push(`• Data: OSM (confidence B) – verify woodland extent on orthophoto before use.`);
+  return L.join('\n');
+}
+
+// ---------- Analiza O – Obstacles (czysta logika, bez mapy) ----------
+function orient(coords){ // orientacja przebiegu linii (np. N–S)
+  const a=coords[0], b=coords[coords.length-1];
+  const br=((turf.bearing(turf.point(a),turf.point(b))%180)+180)%180;
+  return ['N–S','NE–SW','E–W','SE–NW'][Math.round(br/45)%4];
+}
+function insideCoords(coords, c, r){ return coords.filter(p=>turf.distance(turf.point([c.lon,c.lat]),turf.point(p))<=r); }
+function lenInside(coords, c, r){
+  let L=0; const C=turf.point([c.lon,c.lat]);
+  for(let i=1;i<coords.length;i++){
+    const m=[(coords[i-1][0]+coords[i][0])/2,(coords[i-1][1]+coords[i][1])/2];
+    if(turf.distance(C,turf.point(m))<=r) L+=turf.distance(turf.point(coords[i-1]),turf.point(coords[i]));
+  }
+  return L;
+}
+function lines(f){ const g=f.geometry; return g.type==='LineString'?[g.coordinates]:g.type==='MultiLineString'?g.coordinates:[]; }
+// łączenie odcinków w ciągi (wspólne punkty końcowe + ten sam klucz)
+function chains(feats, keyFn){
+  const groups={};
+  feats.forEach(f=>{ const k=keyFn(f); (groups[k]=groups[k]||[]).push(f); });
+  const out=[];
+  for(const k in groups){
+    const fs=groups[k], parent=fs.map((_,i)=>i), find=i=>parent[i]===i?i:(parent[i]=find(parent[i]));
+    const ends={}; fs.forEach((f,i)=>lines(f).forEach(l=>[l[0],l[l.length-1]].forEach(p=>{const key=p[0].toFixed(6)+','+p[1].toFixed(6);
+      if(ends[key]!==undefined) parent[find(i)]=find(ends[key]); else ends[key]=i;})));
+    const comp={}; fs.forEach((f,i)=>{(comp[find(i)]=comp[find(i)]||[]).push(f);});
+    Object.values(comp).forEach(c=>out.push({key:k,feats:c}));
+  }
+  return out;
+}
+function repPoint(feats, c, r){ // punkt reprezentatywny leżący NA linii, wewnątrz rejonu, najbliżej środka odcinka
+  let best=null,bl=-1;
+  feats.forEach(f=>lines(f).forEach(l=>{ const ins=insideCoords(l,c,r); if(ins.length>bl){bl=ins.length;best=ins;} }));
+  if(!best||!best.length) return null; const p=best[Math.floor(best.length/2)]; return {lon:p[0],lat:p[1]};
+}
+function mlcOf(t){ const v=parseFloat(String(t.maxweight||t['maxweight:signed']||'').replace(',','.')); return isFinite(v)?v:null; }
+function roadName(t){ const n=[t.ref,t.name].filter(Boolean).join(' '); return n ? (t.railway?'rail ':'road ')+n : (t.railway?'railway':'road'); }
+
+function analyzeO(osmJson, center, radiusKm, mlc){
+  const c=center, r=radiusKm, C=turf.point([c.lon,c.lat]);
+  const circle=turf.circle([c.lon,c.lat],r,{steps:96,units:'kilometers'}), circleArea=turf.area(circle);
+  const gj=osmtogeojson(osmJson);
+  const T=f=>f.properties.tags||f.properties;
+  const W=[],water=[],wet=[],bridges=[],roads=[],rails=[],power=[],motor=[],lx=[];
+  for(const f of gj.features){
+    const t=T(f), g=f.geometry; if(!g) continue;
+    if(g.type==='Point'){ if(t.railway==='level_crossing'||t.railway==='crossing') lx.push(f); continue; }
+    const isLine=/LineString/.test(g.type), isPoly=/Polygon/.test(g.type);
+    if(isLine && t.waterway && /^(river|stream|canal|ditch|drain)$/.test(t.waterway)) W.push(f);
+    if(isPoly && (t.natural==='water'||t.waterway==='riverbank'||t.landuse==='reservoir'||t.landuse==='basin')) water.push(f);
+    if(isPoly && t.natural==='wetland') wet.push(f);
+    if(isLine && t.bridge && t.bridge!=='no' && (t.highway||t.railway)) bridges.push(f);
+    if(isLine && t.highway && !t.bridge) roads.push(f);
+    if(isLine && t.railway==='rail') rails.push(f);
+    if(isLine && t.power==='line') power.push(f);
+    if(isLine && /^(motorway|trunk)$/.test(t.highway||'') && !t.bridge) motor.push(f);
+  }
+  const items=[]; const add=(o)=>{ if(o.lat!=null) items.push({status:'auto',src:'osm',kind0:o.kind,...o}); };
+
+  // Cieki
+  const big=W.filter(f=>/^(river|canal)$/.test(T(f).waterway)||T(f).name);
+  chains(big,f=>T(f).name||('#'+T(f).waterway)).forEach(ch=>{
+    const L=ch.feats.reduce((s,f)=>s+lines(f).reduce((a,l)=>a+lenInside(l,c,r),0),0); if(L<0.2) return;
+    const all=ch.feats.flatMap(f=>lines(f).flatMap(l=>insideCoords(l,c,r)));
+    const p=repPoint(ch.feats,c,r); const t=T(ch.feats[0]);
+    add({kind:'river',type:t.waterway==='canal'?'Canal':t.waterway==='river'?'River':'Stream',name:t.name||'unnamed',
+         detail:`${L.toFixed(1)} km in AO, ${all.length>1?orient(all):''}${t.width?', width '+t.width+' m':''}`,len:L,lat:p&&p.lat,lon:p&&p.lon,geoms:ch.feats});
+  });
+  const minorLen=W.filter(f=>!big.includes(f)).reduce((s,f)=>s+lines(f).reduce((a,l)=>a+lenInside(l,c,r),0),0);
+
+  // Zbiorniki wodne i mokradła
+  function polys(list,kind,type,minHa){
+    let tot=0; const res=[];
+    list.forEach(f=>{ let x=null; try{x=turf.intersect(turf.featureCollection([f,circle]));}catch(e){} if(!x) return;
+      const ha=turf.area(x)/1e4; tot+=ha; if(ha>=minHa){ const p=turf.pointOnFeature(x).geometry.coordinates;
+        res.push({kind,type,name:T(f).name||'',detail:`${ha.toFixed(1)} ha`,ha,lat:p[1],lon:p[0],geoms:[x]}); } });
+    res.sort((a,b)=>b.ha-a.ha).slice(0,6).forEach(add); return tot;
+  }
+  const waterHa=polys(water,'water','Water body',1), wetHa=polys(wet,'wetland','Wetland',2);
+
+  // Mosty vs wiadukty
+  const wLines=[...W,...water], near=(a,b)=>turf.booleanIntersects(a,b);
+  const bb=f=>turf.bbox(f), ov=(A,B)=>!(A[2]<B[0]||B[2]<A[0]||A[3]<B[1]||B[3]<A[1]);
+  const wB=wLines.map(bb), rB=[...roads,...rails].map(bb), rL=[...roads,...rails];
+  const bl=[];
+  bridges.forEach(f=>{
+    const ls=lines(f); if(!ls.length) return; const mid=ls[0][Math.floor(ls[0].length/2)];
+    if(turf.distance(C,turf.point(mid))>r) return; const A=bb(f), t=T(f);
+    let overWater=false; for(let i=0;i<wLines.length&&!overWater;i++) if(ov(A,wB[i])&&near(f,wLines[i])) overWater=true;
+    let overWay=null; if(!overWater) for(let i=0;i<rL.length&&!overWay;i++) if(ov(A,rB[i])&&near(f,rL[i])) overWay=rL[i];
+    bl.push({f,t,mid,under:overWay?roadName(T(overWay)):'',cls:overWater?'bridge':overWay?'viaduct':'unknown'});
+  });
+  // scalanie jezdni / torów tego samego obiektu (< 60 m)
+  const merged=[];
+  bl.forEach(b=>{ const m=merged.find(x=>x.cls===b.cls&&turf.distance(turf.point(x.mid),turf.point(b.mid))<0.06); if(m){m.parts.push(b);} else merged.push({...b,parts:[b]}); });
+  merged.forEach(b=>{
+    const names=[...new Set(b.parts.map(p=>roadName(p.t)).filter(Boolean))].join(' / ');
+    const mw=b.parts.map(p=>mlcOf(p.t)).filter(v=>v!=null); const w=mw.length?Math.min(...mw):null;
+    const over = b.cls==='bridge' ? (()=>{ const n=W.find(x=>near(b.f,x)); return n&&T(n).name?' over '+T(n).name:' over water'; })() : '';
+    add({kind:b.cls, type:b.cls==='bridge'?'Bridge':b.cls==='viaduct'?'Viaduct':'Bridge (unverified)', name:names,
+         detail: b.cls==='viaduct' ? `over ${b.under}` : (b.t.railway?'rail':'road')+over+(w!=null?`, maxweight ${w} t`:', maxweight not tagged'),
+         maxweight:w, mlcWarn:w!=null&&mlc&&w<mlc, rail:!!b.t.railway, lat:b.mid[1], lon:b.mid[0], geoms:b.parts.map(p=>p.f)});
+  });
+
+  // Linie energetyczne
+  chains(power,f=>String(T(f).voltage||'?').split(';')[0]).forEach(ch=>{
+    const L=ch.feats.reduce((s,f)=>s+lines(f).reduce((a,l)=>a+lenInside(l,c,r),0),0); if(L<0.3) return;
+    const v=ch.key==='?'?null:Math.round(+ch.key/1000); const p=repPoint(ch.feats,c,r);
+    const all=ch.feats.flatMap(f=>lines(f).flatMap(l=>insideCoords(l,c,r)));
+    add({kind:'power',type:'Power line',name:v?v+' kV':'voltage n/a',kv:v,detail:`${L.toFixed(1)} km in AO, ${all.length>1?orient(all):''}`,len:L,lat:p&&p.lat,lon:p&&p.lon,geoms:ch.feats});
+  });
+  // Kolej
+  chains(rails,f=>T(f).name||T(f).ref||'rail').forEach(ch=>{
+    const L=ch.feats.reduce((s,f)=>s+lines(f).reduce((a,l)=>a+lenInside(l,c,r),0),0); if(L<0.3) return;
+    const p=repPoint(ch.feats,c,r); const all=ch.feats.flatMap(f=>lines(f).flatMap(l=>insideCoords(l,c,r)));
+    const t=T(ch.feats[0]);
+    add({kind:'rail',type:'Railway',name:t.ref?'line '+t.ref:(t.name||''),detail:`${L.toFixed(1)} km in AO, ${all.length>1?orient(all):''}`,len:L,lat:p&&p.lat,lon:p&&p.lon,geoms:ch.feats});
+  });
+  // Drogi szybkiego ruchu (ogrodzone)
+  chains(motor,f=>T(f).ref||T(f).name||'motorway').forEach(ch=>{
+    const L=ch.feats.reduce((s,f)=>s+lines(f).reduce((a,l)=>a+lenInside(l,c,r),0),0); if(L<0.3) return;
+    const p=repPoint(ch.feats,c,r); const t=T(ch.feats[0]);
+    add({kind:'motorway',type:'Motorway/expressway',name:t.ref||t.name||'',detail:`${L.toFixed(1)} km in AO, fenced`,len:L,lat:p&&p.lat,lon:p&&p.lon,geoms:ch.feats});
+  });
+  const lxIn=lx.filter(f=>turf.distance(C,f)<=r).length;
+
+  // kody
+  const pre={river:'R',water:'W',wetland:'M',bridge:'B',viaduct:'V',unknown:'B?',power:'P',rail:'T',motorway:'H'}, cnt={};
+  items.forEach(i=>{ cnt[i.kind]=(cnt[i.kind]||0)+1; i.code=pre[i.kind]+cnt[i.kind]; });
+  return {items, radiusKm:r, waterPct:waterHa*1e4/circleArea*100, wetPct:wetHa*1e4/circleArea*100, minorLen, levelCrossings:lxIn, mlc};
+}
+function oText(R, ctx){
+  const o=ctx.objName||'the OBJ', act=R.items.filter(i=>i.status!=='rejected'), k=x=>act.filter(i=>i.kind===x), L=[];
+  const pos=i=>`${i.mgrs}, ${i.db}`;
+  L.push(`O – OBSTACLES (AO radius ${R.radiusKm} km around ${o})`);
+  const nm=i=>i.name.toLowerCase().includes(i.type.toLowerCase())?i.name:`${i.type} ${i.name}`;
+  k('river').forEach(i=>L.push(`• ${i.code} ${nm(i)} – ${i.detail}; ${pos(i)}.`));
+  if(R.minorLen>=0.5) L.push(`• Minor streams and drainage ditches ~${R.minorLen.toFixed(0)} km – obstacle to wheeled vehicles off-road.`);
+  if(k('water').length) L.push(`• Water bodies ~${R.waterPct.toFixed(1)}% of AO: `+k('water').map(i=>`${i.code} ${i.detail}`).join(', ')+'.');
+  if(k('wetland').length) L.push(`• Wetlands ~${R.wetPct.toFixed(1)}% of AO: `+k('wetland').map(i=>`${i.code} ${i.detail} (${i.mgrs})`).join(', ')+' – impassable for vehicles.');
+  const br=k('bridge'); if(br.length) L.push(`• Water crossings: `+br.map(i=>`${i.code} ${i.name||''} (${i.mgrs})`).join('; ')+'.');
+  const v=k('viaduct'); if(v.length) L.push(`• Viaducts (not water crossings): `+v.map(i=>`${i.code} ${i.name} ${i.detail}`).join('; ')+'.');
+  if(k('ford').length) L.push(`• Fords: `+k('ford').map(i=>`${i.code} ${i.name||''} (${i.mgrs})`).join('; ')+'.');
+  k('obstacle').forEach(i=>L.push(`• ${i.code} ${i.name||'Obstacle'} – ${i.mgrs}, ${i.db}.`));
+  k('power').forEach(i=>L.push(`• ${i.code} Power line ${i.name}, ${i.detail}; ${i.mgrs}.`));
+  k('rail').forEach(i=>L.push(`• ${i.code} Railway ${i.name}, ${i.detail}`+(R.levelCrossings?`; ${R.levelCrossings} level crossing${R.levelCrossings>1?'s':''} in AO`:'')+'.'));
+  k('motorway').forEach(i=>L.push(`• ${i.code} ${i.name}, ${i.detail} – crossing only at junctions/overpasses.`));
+  L.push(''); L.push('CONCLUSIONS');
+  const mainR=k('river').sort((a,b)=>b.len-a.len)[0];
+  if(mainR) L.push(`• ${nm(mainR)} is the main linear obstacle (${mainR.detail.split(', ').slice(-1)[0]}).`);
+  const fd=k('ford'); if(fd.length) L.push(`• Fords (${fd.map(i=>i.code).join(', ')}) – alternative crossing, dependent on water level; verify.`);
+  if(br.length) L.push(`• ${br.length} water crossing${br.length>1?'s – natural choke points':' – natural choke point'}; control of ${br.map(i=>i.code).join(', ')} restricts vehicle movement across the obstacle.`);
+  else if(mainR) L.push(`• No bridge identified on ${mainR.name} within AO – crossing requires bridging or fording; verify.`);
+  const warn=br.filter(i=>i.mlcWarn), unk=br.filter(i=>i.maxweight==null);
+  if(warn.length) L.push(`• ${warn.map(i=>i.code).join(', ')} below MLC ${R.mlc} – not suitable for heavy vehicles.`);
+  if(unk.length) L.push(`• Load class not recorded for ${unk.map(i=>i.code).join(', ')} – verify MLC ${R.mlc} on site.`);
+  if(k('power').length) L.push(`• Power lines (${k('power').map(i=>i.code).join(', ')}) – hazard for low-level helicopter and UAV flight.`);
+  if(k('wetland').length) L.push(`• Wetlands canalise movement onto roads.`);
+  if(k('rail').length||k('motorway').length) L.push(`• Railway/expressway embankments limit crossing to fixed points – potential choke points.`);
+  L.push(`• Data: OSM (confidence B) – verify crossings and load classes before use.`);
+  return L.join('\n');
+}
+
+// ---------- Symbolika mapy (wspólna dla ekranu i slajdu) ----------
+const CAT_FILL={woodland:'#d9efd5',orchard:'#eef3c2',scrub:'#e3f0d0',builtup:'#e6e6e6',river:'#cfe8fb',water:'#cfe8fb',wetland:'#d9efd5',bridge:'#fde2e2',viaduct:'#eceff1',unknown:'#ffe9c7',power:'#ffe3cc',rail:'#e6e6e6',motorway:'#fde2e2',pt:'#e3e9ff'};
+const K_NAME={woodland:'Woodland',orchard:'Orchard',scrub:'Scrub',builtup:'Built-up',river:'River',water:'Water body',wetland:'Wetland',bridge:'Bridge',viaduct:'Viaduct',unknown:'Bridge?',power:'Power line',rail:'Railway',motorway:'Expressway'};
+function labTxt(code,kind,name){ return `${code} – ${name||K_NAME[kind]||''}`.trim(); }
+function ensureDefs(){
+  const svg=map.getPanes().overlayPane.querySelector('svg'); if(!svg||svg.querySelector('#hatchWet')) return;
+  svg.insertAdjacentHTML('afterbegin','<defs><pattern id="hatchWet" width="14" height="8" patternUnits="userSpaceOnUse"><rect width="14" height="8" fill="#cfe9cf"/><path d="M2 4h6" stroke="#2f80d0" stroke-width="1.6"/></pattern></defs>');
+}
+function bridgeSymbol(layer,geom,col){ // belka z czarnymi końcami, min. 160 m
+  const cs=(geom.geometry||geom).coordinates; let a=cs[0], b=cs[cs.length-1];
+  const len=turf.distance(turf.point(a),turf.point(b))*1000, br=turf.bearing(turf.point(a),turf.point(b));
+  if(len<160){ const m=turf.midpoint(turf.point(a),turf.point(b)); a=turf.destination(m,0.08,br+180).geometry.coordinates; b=turf.destination(m,0.08,br).geometry.coordinates; }
+  const ll=p=>[p[1],p[0]];
+  L.polyline([ll(a),ll(b)],{color:'#111',weight:11,lineCap:'butt',interactive:false}).addTo(layer);
+  L.polyline([ll(a),ll(b)],{color:col,weight:6,lineCap:'butt',interactive:false}).addTo(layer);
+  [a,b].forEach(p=>{ const q1=turf.destination(turf.point(p),0.03,br+90).geometry.coordinates, q2=turf.destination(turf.point(p),0.03,br-90).geometry.coordinates;
+    L.polyline([ll(q1),ll(q2)],{color:'#111',weight:5,lineCap:'butt',interactive:false}).addTo(layer); });
+}
+
+// ---------- A – Avenues of Approach ----------
+const A_KINDS={route:'Avenue of approach',choke:'Choke point'};
+const A_PRE={route:'A',choke:'CP'};
+const ROUTE_COLS=['#111111','#e53935','#2e7d32','#1e63d6','#8e24aa','#ef6c00','#00897b','#6d4c41'];
+const HW_W={motorway:.6,trunk:.65,primary:.75,secondary:.85,tertiary:.95,unclassified:1.1,residential:1.25,living_street:1.4,service:1.6,track:2.6};
+const HW_MAIN=/^(motorway|trunk|primary|secondary|tertiary|unclassified)(_link)?$/;
+const HW_RANK={motorway:6,trunk:5,primary:4,secondary:3,tertiary:2,unclassified:1};
+function hwBase(h){ return String(h||'').replace('_link',''); }
+
+function analyzeA(osm, center, radiusKm, opts){
+  const C=turf.point([center.lon,center.lat]), r=radiusKm, mlc=opts.mlc||40;
+  const node={}, adj={}, wayById={}, lx=new Set(), places=[];
+  const dist=(a,b)=>turf.distance(turf.point(a),turf.point(b));
+  for(const e of osm.elements){
+    if(e.type==='node'&&e.tags){ if(/^(level_crossing|crossing)$/.test(e.tags.railway||'')) lx.add(e.id);
+      if(/^(city|town|village)$/.test(e.tags.place||'')&&e.tags.name) places.push({name:e.tags.name,rank:{city:3,town:2,village:1}[e.tags.place],lon:e.lon,lat:e.lat}); }
+    if(e.type!=='way'||!e.tags||!e.tags.highway||!e.geometry) continue;
+    const h=hwBase(e.tags.highway); if(!(h in HW_W)) continue;
+    if(!opts.tracks && h==='track') continue;
+    wayById[e.id]=e;
+    for(let i=0;i<e.nodes.length;i++){ node[e.nodes[i]]=[e.geometry[i].lon,e.geometry[i].lat]; }
+    for(let i=1;i<e.nodes.length;i++){
+      const a=e.nodes[i-1], b=e.nodes[i], d=dist(node[a],node[b]), w=d*HW_W[h];
+      (adj[a]=adj[a]||[]).push({to:b,w,d,way:e.id}); (adj[b]=adj[b]||[]).push({to:a,w,d,way:e.id});
+    }
+  }
+  // węzeł startowy: najbliższy obiektu
+  let start=null, sd=1e9; for(const id in adj){ const d=dist([center.lon,center.lat],node[id]); if(d<sd){sd=d;start=id;} }
+  if(start===null) throw new Error('Brak dróg w rejonie analizy.');
+  // Dijkstra (kopiec binarny)
+  const D={}, P={}, PW={}; D[start]=0; const H=[[0,start]];
+  const push=x=>{H.push(x);let i=H.length-1;while(i>0){const p=(i-1)>>1;if(H[p][0]<=H[i][0])break;[H[p],H[i]]=[H[i],H[p]];i=p;}};
+  const pop=()=>{const t=H[0],l=H.pop();if(H.length){H[0]=l;let i=0;for(;;){const a=2*i+1,b=a+1;let m=i;if(a<H.length&&H[a][0]<H[m][0])m=a;if(b<H.length&&H[b][0]<H[m][0])m=b;if(m===i)break;[H[m],H[i]]=[H[i],H[m]];i=m;}}return t;};
+  while(H.length){ const [d,u]=pop(); if(d>D[u]) continue; for(const e of adj[u]||[]){ const nd=d+e.w; if(D[e.to]===undefined||nd<D[e.to]){ D[e.to]=nd; P[e.to]=u; PW[e.to]=e.way; push([nd,e.to]); } } }
+  // wyjścia z rejonu: odcinki dróg głównych przecinające granicę
+  const inside=id=>turf.distance(C,turf.point(node[id]))<=r;
+  const exits=[];
+  for(const id in wayById){ const e=wayById[id]; if(!HW_MAIN.test(e.tags.highway)&&!(opts.tracks&&/track|residential/.test(e.tags.highway))) continue;
+    for(let i=1;i<e.nodes.length;i++){ const a=e.nodes[i-1], b=e.nodes[i]; const ia=inside(a), ib=inside(b);
+      if(ia!==ib){ const inn=ia?a:b, out=ia?b:a; if(D[inn]===undefined) continue;
+        exits.push({inn,out,way:e,rank:HW_RANK[hwBase(e.tags.highway)]||0,brg:(turf.bearing(C,turf.point(node[out]))+360)%360}); } } }
+  // grupowanie wyjść (ta sama droga / blisko)
+  const groups=[];
+  exits.sort((a,b)=>b.rank-a.rank).forEach(x=>{ const g=groups.find(g=>dist(node[g.inn],node[x.inn])<0.4); if(!g) groups.push(x); });
+  const sel=groups.sort((a,b)=>b.rank-a.rank).slice(0,opts.maxRoutes||8);
+  // trasy
+  const items=[];
+  sel.forEach((x,ri)=>{
+    const path=[]; let u=x.inn; const ways=[]; while(u!==undefined){ path.push(u); if(PW[u]) ways.push(PW[u]); if(u==start) break; u=P[u]; }
+    path.reverse(); ways.reverse(); const coords=[...path.map(id=>node[id]), node[x.out]];
+    const line=turf.lineString(coords), L=turf.length(line);
+    // przez jakie drogi (> 300 m)
+    const per={}; for(let i=1;i<path.length;i++){ const w=wayById[ways[i-1]]; if(!w) continue; const k=w.tags.ref||w.tags.name; if(!k) continue; per[k]=(per[k]||0)+dist(node[path[i-1]],node[path[i]]); }
+    const via=Object.entries(per).filter(([,v])=>v>0.3).sort((a,b)=>b[1]-a[1]).slice(0,2).map(([k])=>k);
+    const exitRef=x.way.tags.ref||x.way.tags.name||'';
+    // dokąd prowadzi
+    const cand=places.filter(p=>{ const d=turf.distance(C,turf.point([p.lon,p.lat])); const b=(turf.bearing(C,turf.point([p.lon,p.lat]))+360)%360; const db=Math.abs(((b-x.brg+540)%360)-180); return d>r*0.8&&d<r+10&&db<35; })
+      .sort((a,b)=>b.rank-a.rank||turf.distance(C,turf.point([a.lon,a.lat]))-turf.distance(C,turf.point([b.lon,b.lat])));
+    const towards=cand[0]?cand[0].name:'';
+    const dir=card(x.brg), mid=turf.along(line,L*0.6).geometry.coordinates;
+    items.push({kind:'route',kind0:'route',src:'osm',status:'auto',name:`Route ${dir}`,dir,color:ROUTE_COLS[ri%ROUTE_COLS.length],
+      towards, via, exitRef, len:L, cls:hwBase(x.way.tags.highway),
+      detail:`${L.toFixed(1)} km to AO edge`+(via.length?`, via ${via.join(' / ')}`:'')+(towards?`, towards ${towards}`:''),
+      lat:mid[1], lon:mid[0], geoms:[line], path, ways});
+  });
+  // choke pointy
+  const routes=items.slice(), cps=[];
+  const mainDeg=id=>new Set((adj[id]||[]).filter(e=>HW_MAIN.test(wayById[e.way].tags.highway)).map(e=>e.to)).size;
+  const addCP=(ll,sub,ri,extra)=>{ const ex=cps.find(c=>turf.distance(turf.point([c.lon,c.lat]),turf.point(ll))<0.25);
+    if(ex){ if(!ex.routes.includes(ri)) ex.routes.push(ri); if(!ex.subs.includes(sub)) ex.subs.push(sub); return; }
+    cps.push({lon:ll[0],lat:ll[1],subs:[sub],routes:[ri],...(extra||{})}); };
+  routes.forEach((rt,ri)=>{
+    const p=rt.path;
+    for(let i=1;i<p.length-1;i++){ const id=p[i];
+      if(lx.has(+id)) addCP(node[id],'level crossing',ri);
+      else if(mainDeg(id)>=3 && turf.distance(C,turf.point(node[id]))>0.15) addCP(node[id],'junction',ri); }
+    rt.ways.forEach((wid,i)=>{ const w=wayById[wid]; if(w&&w.tags.bridge&&w.tags.bridge!=='no'){ const mw=mlcOf(w.tags); addCP([(node[p[i]][0]+node[p[i+1]][0])/2,(node[p[i]][1]+node[p[i+1]][1])/2],'bridge',ri,{maxweight:mw}); if(mw!=null&&mw<mlc) rt.mlcWarn=(rt.mlcWarn||[]).concat(mw); } });
+    if(opts.wood){ try{ const segs=turf.lineSplit(rt.geoms[0],opts.wood); const parts=segs.features.length?segs.features:[rt.geoms[0]];
+      parts.forEach(sg=>{ const l=turf.length(sg); if(l<0.3) return; const m=turf.along(sg,l/2); if(turf.booleanPointInPolygon(m,opts.wood)) addCP(m.geometry.coordinates,'woodland defile',ri,{defileKm:l}); }); }catch(e){} }
+  });
+  // na trasie zostaw maks. 4 najważniejsze rozwidlenia (najbliżej OBJ są mniej istotne niż wspólne)
+  const score=c=>(c.routes.length>1?10:0)+(c.subs.includes('bridge')?6:0)+(c.subs.includes('woodland defile')?5:0)+(c.subs.includes('level crossing')?4:0)+(c.subs.includes('junction')?1:0);
+  const keep=cps.sort((a,b)=>score(b)-score(a)).slice(0,opts.maxCP||10);
+  keep.forEach(c=>{ const rn=c.routes.map(i=>routes[i]);
+    items.push({kind:'choke',kind0:'choke',src:'osm',status:'auto',name:c.subs.join(' + '),subs:c.subs,routeIdx:c.routes,
+      detail:`${c.subs.join(', ')} on ${'#R#'}`+(c.maxweight!=null?`, maxweight ${c.maxweight} t`:'')+(c.defileKm?`, ${c.defileKm.toFixed(1)} km through woodland`:''),
+      shared:c.routes.length>1, maxweight:c.maxweight??null, mlcWarn:c.maxweight!=null&&c.maxweight<mlc,
+      lat:c.lat, lon:c.lon, geoms:[turf.point([c.lon,c.lat])]}); });
+  return {items, radiusKm:r, mlc, nRoads:Object.keys(wayById).length};
+}
+function aFix(R){ // nazwy tras w opisach choke pointów (po kodowaniu)
+  const routes=R.items.filter(i=>i.kind==='route');
+  R.items.filter(i=>i.kind==='choke'&&i.routeIdx).forEach(c=>{ const names=c.routeIdx.map(k=>routes[k]).filter(r=>r&&r.status!=='rejected').map(r=>r.code);
+    c.onRoutes=names; c.shared=names.length>1; c.detailShow=c.detail.replace('#R#',names.join('/')||'route'); });
+  R.items.forEach(i=>{ if(!i.detailShow||i.kind!=='choke') i.detailShow=i.detail; });
+}
+function aText(R, ctx){
+  const o=ctx.objName||'the OBJ', act=R.items.filter(i=>i.status!=='rejected'), rt=act.filter(i=>i.kind==='route'), cp=act.filter(i=>i.kind==='choke'), L=[];
+  L.push(`A – AVENUES OF APPROACH (AO radius ${R.radiusKm} km around ${o})`);
+  rt.forEach(i=>L.push(`• ${i.code} ${i.name}`+(i.towards?` – towards ${i.towards}`:'')+(i.via&&i.via.length?`, via ${i.via.join(' / ')}`:'')+(i.len?`, ${i.len.toFixed(1)} km to AO edge`:'')+'.'));
+  if(cp.length) L.push(`• Choke points: `+cp.map(i=>`${i.code} ${i.name} (${i.mgrs})`).join('; ')+'.');
+  L.push(''); L.push('CONCLUSIONS');
+  if(rt.length) L.push(`• ${rt.length} avenue${rt.length>1?'s':''} of approach identified: `+rt.map(i=>`${i.code} ${i.dir||''}${i.towards?' ('+i.towards+')':''}`).join(', ')+'.');
+  const sh=cp.filter(i=>i.shared).sort((a,b)=>(b.onRoutes||[]).length-(a.onRoutes||[]).length).slice(0,3); if(sh.length) L.push(`• ${sh.map(i=>i.code).join(', ')} shared by several routes (${sh.map(i=>(i.onRoutes||[]).join('/')).join('; ')}) – control allows monitoring of all of them and determining the direction of further movement.`);
+  if(ctx.enemyDir){ const best=rt.map(i=>({i,db:Math.abs(((DIRS.indexOf(i.dir)*45-DIRS.indexOf(ctx.enemyDir)*45+540)%360)-180)})).sort((a,b)=>a.db-b.db)[0];
+    if(best&&best.db<=45) L.push(`• Most likely enemy avenue of approach (${ctx.enemyDir}): ${best.i.code} ${best.i.name}.`); }
+  const br=cp.filter(i=>(i.subs||[]).includes('bridge')); if(br.length) L.push(`• Bridges on routes (${br.map(i=>i.code).join(', ')}) – key choke points; ${br.some(i=>i.mlcWarn)?'some below MLC '+R.mlc+' – ':''}verify load class.`);
+  const df=cp.filter(i=>(i.subs||[]).includes('woodland defile')); if(df.length) L.push(`• Routes through woodland (${df.map(i=>i.code).join(', ')}) – concealed movement and ambush risk.`);
+  const lxc=cp.filter(i=>(i.subs||[]).includes('level crossing')); if(lxc.length) L.push(`• Level crossings (${lxc.map(i=>i.code).join(', ')}) – movement can be blocked by rail traffic.`);
+  if(cp.length) L.push(`• Observation of choke points allows monitoring of movement to and from ${o}.`);
+  L.push(`• Data: OSM road network (confidence B) – verify routes and trafficability on site.`);
+  return L.join('\n');
+}
+
+// ---------- Stan i mapa ----------
+const S = {obj:null, radius:3, C:null, O:null, K:null, A:null, points:[]};
+let map, layers={}, mode=null;
+
+function initMap(){
+  map = L.map('map',{zoomControl:true,zoomSnap:0.25,zoomDelta:0.5}).setView([52.0,19.4],7);
+  const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,crossOrigin:'anonymous',attribution:'© OpenStreetMap contributors'}).addTo(map);
+  const topo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,crossOrigin:'anonymous',attribution:'© OpenTopoMap, © OSM'});
+  const orto = L.tileLayer.wms('https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/StandardResolution',{layers:'Raster',format:'image/jpeg',maxZoom:20,attribution:'© GUGiK'});
+  const relief = L.tileLayer.wms('https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/GRID1/WMS/ShadedRelief',{layers:'Raster',format:'image/png',transparent:true,opacity:.55,maxZoom:20,attribution:'© GUGiK'});
+  layers.grid = L.layerGroup(); layers.obj=L.layerGroup().addTo(map); layers.rings=L.layerGroup().addTo(map); layers.ao=L.layerGroup().addTo(map); layers.c=L.layerGroup().addTo(map); layers.o=L.layerGroup().addTo(map); layers.a=L.layerGroup().addTo(map); layers.k=L.layerGroup().addTo(map); layers.pts=L.layerGroup().addTo(map);
+  L.control.layers({'OSM':osm,'OpenTopoMap':topo,'Ortofotomapa (GUGiK)':orto},
+                   {'Cieniowanie NMT (GUGiK)':relief,'Siatka MGRS 1 km':layers.grid,'Obiekt':layers.obj,'Granica rejonu':layers.ao,'Pierścienie co 1 km':layers.rings,'Analiza C':layers.c,'Analiza O':layers.o,'Analiza K':layers.k,'Analiza A':layers.a,'Punkty':layers.pts},{collapsed:true}).addTo(map);
+  L.control.scale({imperial:false}).addTo(map);
+  map.getContainer().classList.add('mute');
+  const mc=L.control({position:'topright'}); mc.onAdd=()=>{const b=L.DomUtil.create('button'); b.textContent='Podkład: przygaszony'; b.style.cssText='font-size:12px;padding:6px 10px';
+    L.DomEvent.disableClickPropagation(b); b.onclick=()=>{const m=map.getContainer().classList.toggle('mute'); b.textContent='Podkład: '+(m?'przygaszony':'pełny');}; return b;}; mc.addTo(map);
+  const pos = L.control({position:'bottomleft'}); pos.onAdd=()=>{const d=L.DomUtil.create('div','lbl');d.id='cursor';d.textContent='MGRS';return d;}; pos.addTo(map);
+  map.on('mousemove',e=>{ try{ document.getElementById('cursor').textContent=toMgrs(e.latlng.lat,e.latlng.lng);}catch(_){} });
+  map.on('click',onMapClick);
+}
+function drawObj(){
+  layers.obj.clearLayers(); if(!S.obj) return;
+  const c=[S.obj.lat,S.obj.lon];
+  layers.rings.clearLayers(); layers.ao.clearLayers();
+  for(let k=1;k<=Math.floor(S.radius);k++) if(k<S.radius) L.circle(c,{radius:k*1000,color:'#1d2b6b',weight:1.2,opacity:.7,dashArray:'4 6',fill:false,interactive:false}).addTo(layers.rings);
+  L.circle(c,{radius:S.radius*1000,color:'#1d2b6b',weight:2.5,dashArray:'12 6',fill:false,interactive:false}).addTo(layers.ao);
+  L.circleMarker(c,{radius:8,color:'#9a7d00',weight:2,fillColor:'#ffe600',fillOpacity:1}).addTo(layers.obj)
+    .bindTooltip(`${esc(S.obj.name||'OBJ')}<br>${toMgrs(S.obj.lat,S.obj.lon)}`,{permanent:true,direction:'right',className:'lbl',offset:[8,0]});
+  drawGrid();
+}
+function drawGrid(){
+  layers.grid.clearLayers(); if(!S.obj) return;
+  const zone=Math.floor((S.obj.lon+180)/6)+1, utm=`+proj=utm +zone=${zone} +datum=WGS84 +units=m +no_defs`;
+  const [E0,N0]=proj4('EPSG:4326',utm,[S.obj.lon,S.obj.lat]); const R=(S.radius+1)*1000;
+  const e1=Math.floor((E0-R)/1000)*1000, e2=Math.ceil((E0+R)/1000)*1000, n1=Math.floor((N0-R)/1000)*1000, n2=Math.ceil((N0+R)/1000)*1000;
+  const ll=(e,n)=>{const [lon,lat]=proj4(utm,'EPSG:4326',[e,n]);return [lat,lon];};
+  const st={color:'#3d6bff',weight:.8,opacity:.45,interactive:false};
+  for(let e=e1;e<=e2;e+=1000){ const pts=[];for(let n=n1;n<=n2;n+=250)pts.push(ll(e,n)); L.polyline(pts,st).addTo(layers.grid);
+    L.marker(ll(e,n2),{icon:L.divIcon({className:'gridlbl',html:String(Math.floor(e/1000)%100).padStart(2,'0'),iconSize:[16,12]}),interactive:false}).addTo(layers.grid); }
+  for(let n=n1;n<=n2;n+=1000){ const pts=[];for(let e=e1;e<=e2;e+=250)pts.push(ll(e,n)); L.polyline(pts,st).addTo(layers.grid);
+    L.marker(ll(e1,n),{icon:L.divIcon({className:'gridlbl',html:String(Math.floor(n/1000)%100).padStart(2,'0'),iconSize:[16,12]}),interactive:false}).addTo(layers.grid); }
+}
+
+// ---------- Obiekt ----------
+const $=id=>document.getElementById(id);
+function msg(id,t,cls){ const e=$(id); e.textContent=t; e.className='msg '+(cls||''); }
+function setObj(lat,lon){
+  S.obj={lat,lon,name:$('objName').value.trim()}; S.radius=Math.min(15,Math.max(.5,parseFloat($('radius').value)||3));
+  $('objMgrs').value=toMgrs(lat,lon);
+  drawObj(); map.fitBounds(L.latLng(lat,lon).toBounds(S.radius*2200));
+  $('runC').disabled=false; $('runO').disabled=false; $('runA').disabled=false; $('runK').disabled=false; msg('objMsg',`Obiekt ustawiony. Rejon analizy: promień ${S.radius} km.`,'ok');
+  refreshPts();
+}
+$('setObj').onclick=()=>{ try{ const p=parseAny($('objMgrs').value); if(!p) throw 0; setObj(p.lat,p.lon); }catch(e){ msg('objMsg','Nie rozpoznano współrzędnych. Przykład: 34U AB 12345 67890','err'); } };
+$('pickObj').onclick=()=>setMode(mode==='obj'?null:'obj');
+$('addPt').onclick=()=>setMode(mode==='pt'?null:'pt');
+function setMode(m){ mode=m; $('pickObj').classList.toggle('on',m==='obj'); $('addPt').classList.toggle('on',m==='pt'); }
+function onMapClick(e){
+  if(mode==='obj'){ setMode(null); setObj(e.latlng.lat,e.latlng.lng); }
+  else if(mode==='pt'){ addPoint(e.latlng.lat,e.latlng.lng,$('ptType').value); }
+  else if(mode==='draw'&&drawSt){ drawClick(e.latlng); }
+}
+
+// ---------- Moduł C – uruchomienie ----------
+$('runC').onclick=async()=>{
+  if(!S.obj) return; const btn=$('runC'); btn.disabled=true;
+  try{
+    const bb=turf.bbox(turf.circle([S.obj.lon,S.obj.lat],S.radius,{units:'kilometers'})); const b=`${bb[1]},${bb[0]},${bb[3]},${bb[2]}`;
+    const q=`[out:json][timeout:60];(
+      nwr["landuse"~"^(forest|orchard|vineyard|residential|industrial|commercial|retail|garages|farmyard)$"](${b});
+      nwr["natural"~"^(wood|scrub)$"](${b}););out geom;`;
+    const data=await overpass(q,u=>msg('cMsg','Pobieranie danych OSM: '+new URL(u).host+' …'));
+    msg('cMsg','Liczenie powierzchni i sektorów…');
+    await new Promise(r=>setTimeout(r,20));
+    const R=analyzeC(data,S.obj,S.radius);
+    msg('cMsg','Pobieranie wysokości z NMT GUGiK…');
+    const h=await nmtHeights(R.list);
+    R.list.forEach((p,i)=>{ p.h=h[i]; p.mgrs=toMgrs(p.lat,p.lon); p.db=dbTxt(p.lat,p.lon); p.status='auto'; });
+    S.C=R; dirty.C=false; renderC();
+    msg('cMsg',`Gotowe. Obiektów OSM: ${data.elements.length}.`+(R.qa.length?` Uwaga: ${R.qa.length} podejrzanych geometrii – sprawdź na ortofotomapie.`:''), R.qa.length?'':'ok');
+  }catch(e){ console.error(e); msg('cMsg','Błąd: '+e.message,'err'); }
+  btn.disabled=false;
+};
+// ---------- Punkty ----------
+async function addPoint(lat,lon,type){
+  const p={id:Date.now(),lat,lon,type,name:'',h:null}; S.points.push(p); refreshPts();
+  const [h]=await nmtHeights([p]); p.h=h; refreshPts();
+}
+function refreshPts(){
+  layers.pts.clearLayers();
+  S.points.forEach((p,i)=>{ L.marker([p.lat,p.lon],{draggable:true,icon:L.divIcon({className:'',html:`<div class="mlbl" style="--f:#e3e9ff">${i+1} – ${esc(p.name||p.type)}</div>`,iconSize:null})})
+    .on('dragend',async e=>{const ll=e.target.getLatLng();p.lat=ll.lat;p.lon=ll.lng;p.h=null;refreshPts();[p.h]=await nmtHeights([p]);refreshPts();})
+    .bindTooltip(`${i+1}. ${esc(p.type)} ${esc(p.name)}`).addTo(layers.pts); });
+  $('ptTab').innerHTML = S.points.length ? '<tr><th>No</th><th>Type</th><th>Name</th><th>MGRS</th><th>Elev</th><th>From OBJ</th><th></th></tr>'+
+    S.points.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.type)}</td><td><input data-i="${i}" value="${esc(p.name)}"></td><td class="mono">${toMgrs(p.lat,p.lon)}</td><td>${p.h!=null?p.h.toFixed(0)+' m':'…'}</td><td>${dbTxt(p.lat,p.lon)}</td><td><button data-d="${i}" title="usuń">✕</button></td></tr>`).join('') : '';
+  $('ptTab').querySelectorAll('input').forEach(x=>x.onchange=()=>{S.points[+x.dataset.i].name=x.value;refreshPts();});
+  $('ptTab').querySelectorAll('button').forEach(x=>x.onclick=()=>{S.points.splice(+x.dataset.d,1);refreshPts();});
+}
+
+// ---------- Kopiowanie / eksport ----------
+async function copyTable(rows){
+  const html='<table border="1" style="border-collapse:collapse">'+rows.map((r,i)=>'<tr>'+r.map(c=>i?`<td>${esc(c)}</td>`:`<th>${esc(c)}</th>`).join('')+'</tr>').join('')+'</table>';
+  const tsv=rows.map(r=>r.join('\t')).join('\n');
+  try{ await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([tsv],{type:'text/plain'})})]); }
+  catch(e){ await navigator.clipboard.writeText(tsv); }
+}
+$('copyC').onclick=()=>copyTable([['No','Feature','Area [ha]','MGRS','Elevation [m]','From OBJ'],...S.C.list.filter(p=>p.status!=='rejected').map(p=>[p.code,C_KINDS[p.cls]+(p.name?' '+p.name:''),p.ha.toFixed(0),p.mgrs,p.h!=null?p.h.toFixed(0):'',p.db])]);
+$('copyPt').onclick=()=>copyTable([['No','Type','Name','MGRS','Elevation [m]','From OBJ'],...S.points.map((p,i)=>[i+1,p.type,p.name,toMgrs(p.lat,p.lon),p.h!=null?p.h.toFixed(0):'',dbTxt(p.lat,p.lon)])]);
+$('copyCText').onclick=()=>navigator.clipboard.writeText($('cText').value);
+$('enemyDir').onchange=()=>{ if(S.A&&!dirty.A) $('aText').value=aText(S.A,{objName:S.obj.name,enemyDir:$('enemyDir').value}); if(S.C&&!dirty.C) $('cText').value=cText(S.C,{objName:S.obj.name,enemyDir:$('enemyDir').value}); if(S.K&&!dirty.K) $('kText').value=kText(S.K,{objName:S.obj.name,...ctx()}); };
+$('task').onchange=()=>{ if(S.K&&!dirty.K) $('kText').value=kText(S.K,{objName:S.obj.name,...ctx()}); };
+
+function download(name,obj){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(obj,null,1)],{type:'application/json'})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); }
+function ctx(){ return {enemyDir:$('enemyDir').value,task:$('task').value,mlc:+$('mlc').value}; }
+$('saveProj').onclick=()=>{ if(!S.obj) return; download(`ocoka_${(S.obj.name||'projekt').replace(/\W+/g,'_')}.json`,
+  {format:'ocoka-project',version:2,saved:new Date().toISOString(),obj:S.obj,radius:S.radius,context:ctx(),points:S.points,
+   C: S.C ? {...S.C,U:undefined,text:$('cText').value,dirty:dirty.C} : null,
+   O: S.O ? {...S.O,text:$('oText').value,dirty:dirty.O} : null,
+   A: S.A ? {...S.A,text:$('aText').value,dirty:dirty.A} : null,
+   K: S.K ? {...S.K,text:$('kText').value,dirty:dirty.K} : null,
+   slide:Object.fromEntries(['autoFrame','optAO','optRings','optGrid','optLegend','optScale'].map(id=>[id,$(id).checked]))}); };
+$('loadProj').onclick=()=>$('fileIn').click();
+$('fileIn').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; try{
+  const P=JSON.parse(await f.text()); if(P.format!=='ocoka-project') throw new Error('to nie jest plik projektu OCOKA');
+  $('objName').value=P.obj.name||''; $('radius').value=P.radius; $('enemyDir').value=P.context.enemyDir||''; $('task').value=P.context.task; $('mlc').value=P.context.mlc;
+  S.points=P.points||[]; setObj(P.obj.lat,P.obj.lon);
+  if(P.slide) Object.entries(P.slide).forEach(([id,v])=>{ if($(id)) $(id).checked=v; });
+  if(P.C){ if(P.version>=2&&P.C.U0){ const {text,dirty:dc,...c}=P.C; S.C=c; dirty.C=!!dc; $('cText').value=text||''; renderC(); msg('cMsg','Projekt wczytany razem z decyzjami analityka.','ok'); }
+           else msg('cMsg','Projekt z wersji 1 – uruchom analizę C ponownie.','ok'); }
+  if(P.A&&P.version>=2){ const {text,dirty:dA,...a}=P.A; S.A=a; dirty.A=!!dA; $('aText').value=text||''; renderA(); msg('aMsg','Projekt wczytany razem z decyzjami analityka.','ok'); }
+  if(P.O){ if(P.version>=2&&P.O.items&&P.O.items[0]&&P.O.items[0].geoms!==undefined||P.version>=2){ const {text,dirty:dO,...o}=P.O; S.O=o; dirty.O=!!dO; $('oText').value=text||''; renderO(); msg('oMsg','Projekt wczytany razem z decyzjami analityka.','ok'); }
+           else msg('oMsg','Projekt z wersji 1 – uruchom analizę O ponownie.','ok'); }
+  if(P.K){ const {text,dirty:dK,...k}=P.K; S.K=k; dirty.K=!!dK; $('kText').value=text||''; renderK(); msg('kMsg','Projekt wczytany razem z decyzjami analityka.','ok'); }
+ }catch(err){ msg('objMsg','Błąd wczytywania: '+err.message,'err'); } e.target.value=''; };
+$('expGeo').onclick=()=>{ if(!S.obj) return;
+  const F=[]; const P=(lat,lon,props)=>F.push({type:'Feature',geometry:{type:'Point',coordinates:[lon,lat]},properties:{mgrs:toMgrs(lat,lon),...props}});
+  P(S.obj.lat,S.obj.lon,{type:'objective',name:S.obj.name,source:'user',confidence:'A',verified:true});
+  S.points.forEach((p,i)=>P(p.lat,p.lon,{type:p.type,no:i+1,name:p.name,elev:p.h,source:'user',confidence:'A',verified:true}));
+  if(S.C) S.C.list.filter(p=>p.status!=='rejected').forEach(p=>F.push({...p.geom,properties:{module:'C',type:p.cls,code:p.code,area_ha:+p.ha.toFixed(1),mgrs:p.mgrs,elev:p.h,source:'OSM',confidence:p.status==='accepted'?'A':'B',status:p.status}}));
+  if(S.O) S.O.items.filter(i=>i.status!=='rejected').forEach(i=>P(i.lat,i.lon,{module:'O',type:i.kind,code:i.code,name:i.name,detail:i.detail,maxweight:i.maxweight??null,source:'OSM',confidence:i.status==='accepted'?'A':'B',status:i.status}));
+  if(S.A) S.A.items.filter(i=>i.status!=='rejected').forEach(i=>F.push({...(i.geoms[0].type==='Feature'?i.geoms[0]:{type:'Feature',geometry:i.geoms[0]}),properties:{module:'A',type:i.kind,code:i.code,name:i.name,mgrs:i.mgrs,color:i.color||null,source:i.src==='analyst'?'analyst':'OSM',confidence:i.status==='accepted'?'A':'B',status:i.status}}));
+  if(S.K) S.K.items.filter(i=>i.status!=='rejected').forEach(i=>P(i.lat,i.lon,{module:'K',type:i.kind,code:i.code,name:i.name,detail:i.detail,why:i.why||'',elev:i.h??null,source:i.src==='analyst'?'analyst':'NMT/OSM',confidence:i.status==='accepted'?'A':'B',status:i.status}));
+  download(`ocoka_${(S.obj.name||'export').replace(/\W+/g,'_')}.geojson`,{type:'FeatureCollection',properties:{generator:'OCOKA v2.5',context:ctx(),radius_km:S.radius},features:F}); };
+
+// ---------- Przelicznik ----------
+$('convIn').oninput=()=>{ const o=$('convOut'); try{ const p=parseAny($('convIn').value); if(!p){o.innerHTML='';return;}
+  const pl=toPL(p.lat,p.lon);
+  o.innerHTML=`<div><span>MGRS</span><b class="mono">${toMgrs(p.lat,p.lon)}</b></div><div><span>WGS84</span><b class="mono">${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}</b></div><div><span>PL-1992 (x, y)</span><b class="mono">${pl.x.toFixed(1)} ${pl.y.toFixed(1)}</b></div>`;
+ }catch(e){ o.innerHTML='<div class="qa">Nie rozpoznano formatu</div>'; } };
+
+initMap();
+// ---------- Statusy kandydatów (asystent, nie automat) ----------
+const ST_LBL={auto:'auto',accepted:'✓ OK',rejected:'✕ odrzuć'};
+function stSel(i,mod){ return `<select class="st" data-mod="${mod}" data-i="${i}">`+Object.entries(ST_LBL).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')+'</select>'; }
+function bindSt(tab,list,onChange){
+  tab.querySelectorAll('select.st').forEach(s=>{ const it=list[+s.dataset.i]; s.value=it.status||'auto';
+    s.closest('tr').style.opacity=it.status==='rejected'?.4:1;
+    s.onchange=()=>{ it.status=s.value; onChange(); }; });
+}
+const dirty={C:false,O:false,K:false,A:false};
+['cText','oText','kText','aText'].forEach(id=>document.addEventListener('input',e=>{ if(e.target.id===id) dirty[id[0].toUpperCase()]=true; }));
+
+// ---------- Zakładki modułów ----------
+document.querySelectorAll('.tab[data-mod]').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab[data-mod]').forEach(x=>x.classList.toggle('act',x===t));
+  document.querySelectorAll('.pan').forEach(p=>p.style.display=p.id==='pan'+t.dataset.mod?'':'none');
+});
+
+// ---------- Moduł O – uruchomienie i widok ----------
+$('runO').onclick=async()=>{
+  if(!S.obj) return; const btn=$('runO'); btn.disabled=true;
+  try{
+    const bb=turf.bbox(turf.circle([S.obj.lon,S.obj.lat],S.radius,{units:'kilometers'})); const b=`${bb[1]},${bb[0]},${bb[3]},${bb[2]}`;
+    const q=`[out:json][timeout:90];(
+      way["waterway"~"^(river|stream|canal|ditch|drain)$"](${b});
+      nwr["natural"~"^(water|wetland)$"](${b}); way["waterway"="riverbank"](${b}); nwr["landuse"~"^(reservoir|basin)$"](${b});
+      way["bridge"]["bridge"!="no"]["highway"](${b}); way["bridge"]["bridge"!="no"]["railway"](${b});
+      way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|motorway_link|trunk_link|primary_link)$"](${b});
+      way["railway"="rail"](${b}); way["power"="line"](${b});
+      node["railway"~"^(level_crossing|crossing)$"](${b}););out geom;`;
+    const data=await overpass(q,u=>msg('oMsg','Pobieranie danych OSM: '+new URL(u).host+' …'));
+    msg('oMsg','Klasyfikacja przeszkód, mostów i wiaduktów…'); await new Promise(r=>setTimeout(r,20));
+    const R=analyzeO(data,S.obj,S.radius,+$('mlc').value||40);
+    R.items.forEach(i=>{ i.mgrs=toMgrs(i.lat,i.lon); i.db=dbTxt(i.lat,i.lon); });
+    S.O=R; dirty.O=false; renderO();
+    const unk=R.items.filter(i=>i.kind==='unknown').length;
+    msg('oMsg',`Gotowe. Kandydatów: ${R.items.length}.`+(unk?` ${unk} mostów bez rozpoznanej przeszkody pod spodem – sprawdź.`:'')+' Zatwierdź lub odrzuć pozycje w tabeli.','ok');
+  }catch(e){ console.error(e); msg('oMsg','Błąd: '+e.message,'err'); }
+  btn.disabled=false;
+};
+const C_STY={woodland:{color:'#4f9a4a',fillColor:'#7fbf7b',fillOpacity:.7},orchard:{color:'#8f9a1f',fillColor:'#c9d65a',fillOpacity:.7},scrub:{color:'#6f9a3a',fillColor:'#a9d17a',fillOpacity:.6},builtup:{color:'#8a8a8a',fillColor:'#bdbdbd',fillOpacity:.45}};
+const O_STY={river:{color:'#3a8dde',weight:3.5},water:{color:'#3a8dde',fillColor:'#8ecdf2',fillOpacity:.9,weight:1.2},wetland:{color:'#4f9a4a',fillColor:'url(#hatchWet)',fillOpacity:1,weight:1},
+  bridge:{color:'#e53935'},viaduct:{color:'#9e9e9e'},unknown:{color:'#ff8f00'},power:{color:'#ef6c00',weight:2.5,dashArray:'9 5'},
+  rail:{color:'#111111',weight:4},motorway:{color:'#d32f2f',weight:4}};
+const LINE_K=['power','motorway'];
+const O_LEG={river:'River / stream',water:'Water body',wetland:'Wetland',bridge:'Bridge (water crossing)',viaduct:'Viaduct',unknown:'Bridge – to verify',power:'Power line',rail:'Railway',motorway:'Motorway / expressway'};
+$('regenO').onclick=()=>{ if(S.O){ dirty.O=false; $('oText').value=oText(S.O,{objName:S.obj.name}); } };
+$('regenC').onclick=()=>{ if(S.C){ dirty.C=false; $('cText').value=cText(S.C,{objName:S.obj.name,enemyDir:$('enemyDir').value}); } };
+$('copyO').onclick=()=>copyTable([['No','Type','Details','MGRS','From OBJ'],...S.O.items.filter(i=>i.status!=='rejected').map(i=>[i.code,`${i.type} ${i.name}`.trim(),i.detail,i.mgrs,i.db])]);
+$('copyOText').onclick=()=>navigator.clipboard.writeText($('oText').value);
+
+// ---------- Zrzut mapy (do slajdu) ----------
+function legSym(g,k,x,y,w){
+  g.save(); g.setLineDash([]); g.lineCap='butt';
+  const rect=(f,st)=>{ g.fillStyle=f; g.fillRect(x,y-8,w,16); if(st){g.strokeStyle=st;g.lineWidth=1.2;g.strokeRect(x+.5,y-7.5,w-1,15);} };
+  const ln=(c,wd,dash)=>{ g.strokeStyle=c; g.lineWidth=wd; g.setLineDash(dash||[]); g.beginPath(); g.moveTo(x,y); g.lineTo(x+w,y); g.stroke(); g.setLineDash([]); };
+  if(k.startsWith('route|')){ const c=k.split('|')[1]; ln('#fff',8); ln(c,5); g.fillStyle=c; g.beginPath(); g.moveTo(x+w+4,y); g.lineTo(x+w-6,y-6); g.lineTo(x+w-6,y+6); g.closePath(); g.fill(); }
+  else if(k==='common'){ ln('#fff',8); ln('#555555',5); }
+  else if(k==='choke'){ g.strokeStyle='#e11d48'; g.lineWidth=3; g.fillStyle='rgba(255,255,255,.4)'; g.beginPath(); g.arc(x+w/2,y,8,0,7); g.fill(); g.stroke(); }
+  else if(k==='obj'){ g.fillStyle='#ffe600'; g.strokeStyle='#9a7d00'; g.lineWidth=2; g.beginPath(); g.arc(x+w/2,y,7,0,7); g.fill(); g.stroke(); }
+  else if(k==='woodland') rect('#7fbf7b','#4f9a4a'); else if(k==='orchard') rect('#c9d65a','#8f9a1f'); else if(k==='scrub') rect('#a9d17a','#6f9a3a'); else if(k==='builtup') rect('#bdbdbd','#8a8a8a');
+  else if(k==='water') rect('#8ecdf2','#3a8dde');
+  else if(k==='wetland'){ rect('#cfe9cf','#4f9a4a'); g.strokeStyle='#2f80d0'; g.lineWidth=1.6; for(let i=0;i<3;i++) for(let j=0;j<2;j++){ g.beginPath(); g.moveTo(x+4+i*11+j*5,y-3+j*6); g.lineTo(x+10+i*11+j*5,y-3+j*6); g.stroke(); } }
+  else if(k==='river'){ g.strokeStyle='#3a8dde'; g.lineWidth=3.5; g.beginPath(); g.moveTo(x,y); g.bezierCurveTo(x+w/3,y-9,x+2*w/3,y+9,x+w,y); g.stroke(); }
+  else if(k==='bridge'||k==='viaduct'||k==='unknown'){ ln('#111',11); ln({bridge:'#e53935',viaduct:'#9e9e9e',unknown:'#ff8f00'}[k],6); g.fillStyle='#111'; g.fillRect(x-2,y-8,5,16); g.fillRect(x+w-3,y-8,5,16); }
+  else if(k==='ford'){ g.fillStyle='#1565c0'; g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.arc(x+w/2,y,7,0,7); g.fill(); g.stroke(); }
+  else if(k==='obstacle'){ g.fillStyle='#6a1b9a'; g.font='900 18px Arial'; g.textBaseline='middle'; g.fillText('✕',x+w/2-7,y+1); }
+  else if(k==='power'){ ln('#fff',5.5); ln('#ef6c00',2.5,[9,5]); }
+  else if(k==='rail'){ ln('#111',4); ln('#fff',2,[7,7]); }
+  else if(k==='motorway'){ ln('#fff',7); ln('#d32f2f',4); }
+  else if(KCOL[k]){ const cx=x+w/2; g.strokeStyle='#fff'; g.lineWidth=6; g.beginPath(); g.arc(cx,y,9,0,7); g.stroke();
+    g.strokeStyle=KCOL[k]; g.lineWidth=3; g.setLineDash([5,3]); g.beginPath(); g.arc(cx,y,9,0,7); g.stroke(); g.setLineDash([]); g.fillStyle=KCOL[k];
+    if(k==='khill'){ g.beginPath(); g.moveTo(cx,y-5); g.lineTo(cx+5,y+4); g.lineTo(cx-5,y+4); g.closePath(); g.fill(); } else { g.beginPath(); g.arc(cx,y,3.5,0,7); g.fill(); } }
+  g.restore();
+}
+const CAT_COL={woodland:'#1b5e20',orchard:'#827717',scrub:'#558b2f',builtup:'#616161',river:'#1565c0',water:'#1565c0',wetland:'#00897b',bridge:'#d500f9',viaduct:'#607d8b',unknown:'#ff8f00',power:'#ef6c00',rail:'#212121',motorway:'#d32f2f'};
+async function captureMap(mod){
+  const hide=['c','o','k','a'].filter(k=>k!==mod.toLowerCase()).map(k=>layers[k]).filter(l=>map.hasLayer(l));
+  const optL=[[layers.ao,'optAO'],[layers.rings,'optRings'],[layers.grid,'optGrid']], before=optL.map(([l])=>map.hasLayer(l));
+  optL.forEach(([l,id])=>{ if($(id).checked) map.addLayer(l); else map.removeLayer(l); });
+  hide.forEach(l=>map.removeLayer(l)); if(!map.hasLayer(layers[mod.toLowerCase()])) map.addLayer(layers[mod.toLowerCase()]);
+  let view=null;
+  if($('autoFrame').checked && S.obj){ view=[map.getCenter(),map.getZoom()];
+    map.fitBounds(L.latLng(S.obj.lat,S.obj.lon).toBounds(S.radius*2000*1.08),{animate:false});
+    await new Promise(r=>{ let n=0; const tl=[]; map.eachLayer(l=>{ if(l instanceof L.TileLayer) tl.push(l); });
+      const done=()=>{ if(++n>=tl.length) r(); }; tl.forEach(l=>l.once('load',done)); setTimeout(r,3500); }); }
+  await new Promise(r=>setTimeout(r,500));
+  const el=map.getContainer(), R0=el.getBoundingClientRect(), k=2, W=R0.width, H=R0.height;
+  const draw=async(withTiles)=>{
+    const cv=document.createElement('canvas'); cv.width=W*k; cv.height=H*k; const g=cv.getContext('2d'); g.scale(k,k);
+    g.fillStyle='#ffffff'; g.fillRect(0,0,W,H);
+    const mute=el.classList.contains('mute');
+    if(withTiles) el.querySelectorAll('.leaflet-tile-pane img.leaflet-tile-loaded').forEach(img=>{
+      const r=img.getBoundingClientRect(); g.globalAlpha=+getComputedStyle(img.closest('.leaflet-layer')||img).opacity||1;
+      g.filter=mute?'grayscale(0.85) brightness(1.12) contrast(0.8)':'none';
+      try{ g.drawImage(img,r.left-R0.left,r.top-R0.top,Math.ceil(r.width)+.5,Math.ceil(r.height)+.5); }catch(e){} g.globalAlpha=1; g.filter='none'; });
+    for(const svg of el.querySelectorAll('.leaflet-overlay-pane svg')){
+      const r=svg.getBoundingClientRect(), cl=svg.cloneNode(true); cl.setAttribute('width',r.width); cl.setAttribute('height',r.height); cl.setAttribute('xmlns','http://www.w3.org/2000/svg'); cl.removeAttribute('style'); cl.querySelectorAll('.leader').forEach(n=>n.remove());
+      const img=new Image(); img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(cl));
+      await img.decode().catch(()=>{}); try{ g.drawImage(img,r.left-R0.left,r.top-R0.top,r.width,r.height); }catch(e){}
+    }
+    const placed=[], hit=(x,y,w,h)=>placed.some(p=>x<p[0]+p[2]&&x+w>p[0]&&y<p[1]+p[3]&&y+h>p[1]);
+    // siatka MGRS (opisy)
+    el.querySelectorAll('.leaflet-marker-pane .gridlbl').forEach(d=>{ const r=d.getBoundingClientRect(); if(r.right<R0.left||r.left>R0.right||r.bottom<R0.top||r.top>R0.bottom) return;
+      g.fillStyle='#1d2b6b'; g.font='bold 10px Consolas, monospace'; g.textBaseline='middle'; g.fillText(d.innerText,r.left-R0.left,r.top-R0.top+r.height/2); });
+    // obiekt: tekst z obwódką jak na mapie topograficznej
+    if(S.obj){ const p=map.latLngToContainerPoint([S.obj.lat,S.obj.lon]); g.font='bold 14px Segoe UI, Arial, sans-serif'; g.textBaseline='middle';
+      const t1=S.obj.name||'OBJ', t2=toMgrs(S.obj.lat,S.obj.lon); g.lineWidth=4; g.strokeStyle='#ffffff'; g.lineJoin='round';
+      [[t1,p.y-8],[t2,p.y+9]].forEach(([t,y],j)=>{ g.font=(j?'600 12px ':'bold 14px ')+'Segoe UI, Arial, sans-serif'; g.strokeText(t,p.x+14,y); g.fillStyle='#3a3a3a'; g.fillText(t,p.x+14,y); });
+      placed.push([p.x-10,p.y-18,190,36]); }
+    // etykiety: jasne pole, ciemna ramka, numer – nazwa, linia odniesienia
+    const labs=[...(layers[mod.toLowerCase()]._labels||[]).map(l=>({lat:l.item.lat,lon:l.item.lon,lpos:l.item.lpos,text:l.text,kind:l.kind})), ...S.points.map((p,i)=>({lat:p.lat,lon:p.lon,text:`${i+1} – ${p.name||p.type}`,kind:'pt'}))];
+    labs.sort((a,b)=>(b.lpos?1:0)-(a.lpos?1:0));
+    g.font='bold 13px Segoe UI, Arial, sans-serif';
+    labs.forEach(lb=>{ const p=map.latLngToContainerPoint([lb.lat,lb.lon]); if(p.x<0||p.y<0||p.x>W||p.y>H) return;
+      const bw=g.measureText(lb.text).width+14, bh=22; let x=p.x+12, y=p.y-bh-10;
+      if(lb.lpos){ const q=map.latLngToContainerPoint(lb.lpos); x=q.x+10; y=q.y-30; }
+      else { const cand=[[12,-bh-10],[12,10],[-bw-12,-bh-10],[-bw-12,10],[12,-2*bh-14],[-bw/2,-2*bh-16],[-bw/2,18]];
+      for(const [dx,dy] of cand){ x=p.x+dx; y=p.y+dy; if(!hit(x,y,bw,bh)&&x>2&&x+bw<W-2&&y>2&&y+bh<H-2) break; } }
+      placed.push([x,y,bw,bh]);
+      g.strokeStyle='#1f2d3d'; g.lineWidth=1.2; g.beginPath(); g.moveTo(p.x,p.y); g.lineTo(Math.max(x,Math.min(p.x,x+bw)),Math.max(y,Math.min(p.y,y+bh))); g.stroke();
+      g.shadowColor='rgba(0,0,0,.3)'; g.shadowBlur=3; g.fillStyle=CAT_FILL[lb.kind]||'#e3e9ff'; g.fillRect(x,y,bw,bh); g.shadowBlur=0;
+      g.lineWidth=1.5; g.strokeRect(x+.5,y+.5,bw-1,bh-1); g.fillStyle='#111827'; g.textBaseline='middle'; g.fillText(lb.text,x+7,y+bh/2+1); });
+    // legenda na mapie
+    if($('optLegend').checked){
+    const legK = mod==='C' ? ['woodland','orchard','scrub','builtup'].filter(k=>S.C&&S.C.pct[k]>=0.5)
+                           : ['river','water','wetland','bridge','viaduct','unknown','ford','power','rail','motorway','obstacle'].filter(k=>S.O&&S.O.items.some(i=>i.kind===k&&i.status!=='rejected'));
+    const LEGT={...O_LEG,...K_KINDS,woodland:'Woodland',orchard:'Orchard',scrub:'Scrub',builtup:'Built-up area'};
+    let rows=['obj',...legK];
+    if(mod==='K'&&S.K) rows=['obj',...Object.keys(K_KINDS).filter(k=>S.K.items.some(i=>i.kind===k&&i.status!=='rejected'))];
+    if(mod==='A'&&S.A){ const act=S.A.items.filter(i=>i.status!=='rejected'); rows=['obj',...act.filter(i=>i.kind==='route').map(i=>'route|'+i.color+'|'+i.code+' – '+i.name),...(S.A.hasCommon?['common']:[]),...(act.some(i=>i.kind==='choke')?['choke']:[])]; }
+    const lw=230, lh=24, lx=12, ly=H-44-26-rows.length*lh;
+    g.fillStyle='rgba(255,255,255,.96)'; g.fillRect(lx,ly,lw,26+rows.length*lh+6); g.strokeStyle='#1f3d2b'; g.lineWidth=1.5; g.strokeRect(lx,ly,lw,26+rows.length*lh+6);
+    g.fillStyle='#1f3d2b'; g.fillRect(lx,ly,lw,24); g.fillStyle='#fff'; g.font='bold 12px Segoe UI, Arial'; g.textBaseline='middle'; g.fillText('LEGEND',lx+10,ly+12);
+    rows.forEach((k,j)=>{ const y=ly+26+j*lh+lh/2, sx=lx+10, sw=36; legSym(g,k,sx,y,sw);
+      g.fillStyle='#111827'; g.font='600 12px Segoe UI, Arial'; g.fillText(k==='obj'?'Objective':k.startsWith('route|')?k.split('|')[2]:k==='choke'?'Choke point':k==='common'?'Common section of routes':LEGT[k],sx+sw+10,y); });
+    }
+    // skala
+    if($('optScale').checked){
+    const y0=H-20, mPerPx=map.distance(map.containerPointToLatLng([0,y0]),map.containerPointToLatLng([100,y0]))/100;
+    let len=1000; while(len/mPerPx>220) len/=2; while(len/mPerPx<60) len*=2; const px=len/mPerPx;
+    g.fillStyle='rgba(255,255,255,.85)'; g.fillRect(8,H-30,px+16,22); g.fillStyle='#111'; g.fillRect(16,H-14,px,3);
+    g.font='bold 11px Segoe UI, sans-serif'; g.fillText(len>=1000?(len/1000)+' km':len+' m',16,H-22);
+    // strzałka N
+    g.fillStyle='#111'; g.beginPath(); g.moveTo(W-22,10); g.lineTo(W-30,30); g.lineTo(W-14,30); g.closePath(); g.fill(); g.font='bold 12px Segoe UI'; g.fillText('N',W-26,40);
+    }
+    return cv;
+  };
+  let cv=await draw(true), tiles=true;
+  try{ cv.getContext('2d').getImageData(0,0,1,1); }catch(e){ cv=await draw(false); tiles=false; }
+  hide.forEach(l=>map.addLayer(l)); optL.forEach(([l],j)=>{ if(before[j]) map.addLayer(l); else map.removeLayer(l); }); if(view) map.setView(view[0],view[1],{animate:false});
+  return {url:cv.toDataURL('image/png'), w:W, h:H, tiles, canvas:cv};
+}
+async function copyMap(mod){
+  const m=await captureMap(mod); const blob=await new Promise(r=>m.canvas.toBlob(r,'image/png'));
+  try{ await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]); msg(mod.toLowerCase()+'Msg','Mapa skopiowana – wklej Ctrl+V w PowerPoincie.'+(m.tiles?'':' Ten podkład nie pozwala na kopiowanie (GUGiK) – skopiowano bez podkładu; przełącz na OSM.'),'ok'); }
+  catch(e){ msg(mod.toLowerCase()+'Msg','Przeglądarka zablokowała schowek: '+e.message,'err'); }
+}
+$('mapC').onclick=()=>copyMap('C'); $('mapO').onclick=()=>copyMap('O');
+
+// ---------- Slajdy PPTX ----------
+const C_LEG={woodland:['43A047','Woodland'],orchard:['C0CA33','Orchard'],scrub:['9CCC65','Scrub'],builtup:['9E9E9E','Built-up area']};
+async function addSlide(pptx,mod){
+  const isC=mod==='C', R={C:S.C,O:S.O,K:S.K,A:S.A}[mod]; if(!R) return false;
+  const m=await captureMap(mod), s=pptx.addSlide(); s.background={color:'FFFFFF'};
+  const obj=S.obj, title={C:'C – COVER & CONCEALMENT',O:'O – OBSTACLES',K:'K – KEY TERRAIN',A:'A – AVENUES OF APPROACH'}[mod];
+  s.addShape(pptx.ShapeType.rect,{x:0,y:0,w:13.33,h:0.08,fill:{color:'3D6BFF'},line:{color:'3D6BFF'}});
+  s.addText(title,{x:0.4,y:0.2,w:9,h:0.5,fontSize:24,bold:true,color:'0A1030',fontFace:'Calibri'});
+  s.addText(`${obj.name||'OBJ'} · ${toMgrs(obj.lat,obj.lon)} · AO radius ${S.radius} km`,{x:0.4,y:0.68,w:9,h:0.3,fontSize:11,color:'5A6480',fontFace:'Calibri'});
+  const maxW=7.45,maxH=5.85; let w=maxW,h=w*m.h/m.w; if(h>maxH){h=maxH;w=h*m.w/m.h;}
+  s.addImage({data:m.url,x:0.4,y:1.1,w,h}); s.addShape(pptx.ShapeType.rect,{x:0.4,y:1.1,w,h,fill:{type:'none'},line:{color:'0A1030',width:0.75}});
+  // tabela
+  const rows = isC ? R.list.filter(p=>p.status!=='rejected').map(p=>[p.code,(C_KINDS[p.cls]+(p.name?' '+p.name:'')),p.ha.toFixed(0)+' ha',p.mgrs,p.db])
+                   : mod==='A' ? R.items.filter(i=>i.status!=='rejected').slice(0,14).map(i=>[i.code,i.name,i.kind==='route'?(i.towards?'towards '+i.towards:'')+(i.len?` ${i.len.toFixed(1)} km`:''):(i.onRoutes||[]).join('/'),i.mgrs,i.db])
+                   : mod==='K' ? R.items.filter(i=>i.status!=='rejected').slice(0,12).map(i=>[i.code,K_KINDS[i.kind]+(i.name?' '+i.name:''),(i.h!=null?i.h.toFixed(0)+' m; ':'')+(i.why||i.detail||''),i.mgrs,i.db])
+                   : R.items.filter(i=>i.status!=='rejected').slice(0,12).map(i=>[i.code,`${i.type} ${i.name}`.trim(),i.detail,i.mgrs,i.db]);
+  const hdr=(isC?['No','Feature','Area','MGRS','From OBJ']:mod==='A'?['No','Name','Route / towards','MGRS','From OBJ']:mod==='K'?['No','Key terrain','Why it matters','MGRS','From OBJ']:['No','Type','Details','MGRS','From OBJ']).map(t=>({text:t,options:{bold:true,color:'FFFFFF',fill:{color:'0A1030'}}}));
+  const CW={C:[0.4,1.1,0.6,1.45,1.4],O:[0.4,1.15,1.25,1.2,0.95],K:[0.45,1.15,1.45,1.1,0.8],A:[0.4,1.2,1.2,1.2,0.95]}[mod];
+  s.addTable([hdr,...rows.map(r=>r.map(String))],{x:8.05,y:1.1,w:4.95,fontSize:7.2,fontFace:'Calibri',color:'111111',border:{type:'solid',pt:0.5,color:'B8BFD6'},
+    colW:CW, autoPage:false, rowH:0.2});
+  // wnioski
+  const txt=$(mod.toLowerCase()+'Text').value, ci=txt.indexOf('CONCLUSIONS'), conc=(ci>=0?txt.slice(ci+11):txt).trim().split('\n').filter(Boolean).map(l=>l.replace(/^•\s*/,''));
+  const cw=CW, rowH=r=>0.06+0.13*Math.max(...r.map((c,j)=>Math.ceil(String(c).length*0.055/(cw[j]-0.1)))||1);
+  const ty=1.1+0.22+rows.reduce((a,r)=>a+Math.max(0.2,rowH(r)),0)+0.2, ch=Math.min(7.0-ty,0.45+conc.reduce((a,t)=>a+0.19*Math.ceil(t.length/78),0));
+  s.addShape(pptx.ShapeType.rect,{x:8.05,y:ty,w:4.95,h:ch,fill:{color:'FFF6D6'},line:{color:'E0B84B',width:0.75}});
+  s.addText([{text:'CONCLUSIONS',options:{bold:true,fontSize:10,color:'0A1030',breakLine:true}},...conc.map(t=>({text:t,options:{bullet:true,fontSize:9,color:'1A1A1A',breakLine:true}}))],
+    {x:8.15,y:ty+0.05,w:4.75,h:ch-0.1,valign:'top',fontFace:'Calibri',paraSpaceAfter:2,fit:'shrink'});
+  s.addText('Source: © OpenStreetMap contributors (ODbL), GUGiK NMT · draft – verify before use',{x:0.4,y:7.1,w:9,h:0.25,fontSize:7.5,color:'8A90A6',fontFace:'Calibri'});
+  return true;
+}
+async function exportSlides(mods){
+  if(typeof PptxGenJS==='undefined'){ alert('Nie wczytała się biblioteka PptxGenJS (sprawdź internet).'); return; }
+  const pptx=new PptxGenJS(); pptx.layout='LAYOUT_WIDE'; let n=0;
+  for(const m of mods) if(await addSlide(pptx,m)) n++;
+  if(!n){ alert('Najpierw uruchom analizę.'); return; }
+  await pptx.writeFile({fileName:`ocoka_${(S.obj.name||'slides').replace(/\W+/g,'_')}_${mods.join('')}.pptx`});
+}
+$('pptC').onclick=()=>exportSlides(['C']); $('pptO').onclick=()=>exportSlides(['O']); $('pptAll').onclick=()=>exportSlides(['C','O','K','A']); $('pptA').onclick=()=>exportSlides(['A']);
+
+// ---------- Edycja szkicu przez analityka ----------
+const C_KINDS={woodland:'Woodland',orchard:'Orchard',scrub:'Scrub',builtup:'Built-up area'};
+const O_KINDS={river:'River / stream',water:'Water body',wetland:'Wetland',bridge:'Bridge',viaduct:'Viaduct',unknown:'Bridge – to verify',ford:'Ford',power:'Power line',rail:'Railway',motorway:'Motorway / expressway',obstacle:'Obstacle (other)'};
+const C_PRE={woodland:'C',orchard:'S',scrub:'Z',builtup:'U'};
+const O_PRE={river:'R',water:'W',wetland:'M',bridge:'B',viaduct:'V',unknown:'B?',ford:'F',power:'P',rail:'T',motorway:'H',obstacle:'X'};
+const GEOM_OF={woodland:'area',orchard:'area',scrub:'area',builtup:'area',water:'area',wetland:'area',river:'line',power:'line',rail:'line',motorway:'line',bridge:'line2',viaduct:'line2',unknown:'line2',ford:'point',obstacle:'point'};
+const K_NAME2={ford:'Ford',obstacle:'Obstacle'}; Object.assign(K_NAME,K_NAME2);
+Object.assign(CAT_FILL,{ford:'#cfe8fb',obstacle:'#f3e5f5'});
+Object.assign(O_LEG,{ford:'Ford',obstacle:'Obstacle (other)'});
+Object.assign(O_STY,{ford:{color:'#1565c0'},obstacle:{color:'#6a1b9a'}});
+Object.assign(CAT_COL,{ford:'#1565c0',obstacle:'#6a1b9a'});
+
+function codes(list,pre,key){ const n={}; list.forEach(i=>{ if(i.status==='rejected'){ i.code='—'; return; } const k=i[key]; n[k]=(n[k]||0)+1; i.code=pre[k]+n[k]; }); }
+function typeSel(i,mod,kinds,cur){ return `<select class="ty" data-i="${i}">`+Object.entries(kinds).map(([k,v])=>`<option value="${k}" ${k===cur?'selected':''}>${v}</option>`).join('')+'</select>'; }
+function nameIn(i,v){ return `<input class="nm" data-i="${i}" value="${esc(v||'')}" placeholder="nazwa">`; }
+function bindEdit(tab,list,key,onChange){
+  bindSt(tab,list,onChange);
+  tab.querySelectorAll('select.ty').forEach(s=>s.onchange=()=>{ list[+s.dataset.i][key]=s.value; onChange(); });
+  tab.querySelectorAll('input.nm').forEach(x=>x.onchange=()=>{ list[+x.dataset.i].name=x.value.trim(); onChange(); });
+}
+
+// etykieta mapy: przeciągalna, położenie zapamiętane dla slajdu (dwuklik = reset)
+function mapLabel(layer,item,text,kind,onMove){
+  (layer._labels=layer._labels||[]).push({item,text,kind});
+  const at=item.lpos||[item.lat,item.lon];
+  if(item.lpos) L.polyline([[item.lat,item.lon],item.lpos],{color:'#1f2d3d',weight:1.2,interactive:false,className:'leader'}).addTo(layer);
+  const m=L.marker(at,{draggable:true,icon:L.divIcon({className:'',html:`<div class="mlbl" style="--f:${CAT_FILL[kind]||'#e3e9ff'}" title="Przeciągnij, aby przesunąć etykietę. Dwuklik – przywróć.">${esc(text)}</div>`,iconSize:null})}).addTo(layer);
+  m.on('dragend',e=>{ const ll=e.target.getLatLng(); item.lpos=[ll.lat,ll.lng]; onMove(); });
+  m.on('dblclick',e=>{ L.DomEvent.stop(e); delete item.lpos; onMove(); });
+  return m;
+}
+
+// ---------- C: przeliczenie po decyzjach analityka ----------
+function clipAO(f,R){ try{ return turf.intersect(turf.featureCollection([f,R.circle])); }catch(e){ return null; } }
+function recalcC(R){
+  const ca=turf.area(R.circle); R.U={}; R.pct={};
+  for(const k of Object.keys(C_KINDS)){
+    let u=R.U0[k]||null;
+    R.list.forEach(p=>{ if(p.src==='osm'&&p.cls0===k&&(p.status==='rejected'||p.cls!==k)&&u){ try{ u=turf.difference(turf.featureCollection([u,p.geom]))||null; }catch(e){} } });
+    R.list.forEach(p=>{ if(p.cls===k&&p.status!=='rejected'&&(p.src==='analyst'||p.cls0!==k)){ const g=clipAO(p.geom,R); if(g) u=u?unionAll([u,g]):g; } });
+    R.U[k]=u; R.pct[k]=u?turf.area(u)/ca*100:0;
+  }
+  const coverU=unionAll([R.U.woodland,R.U.scrub].filter(Boolean)), c=R.center;
+  R.sectors=DIRS.map((d,i)=>{ const sec=turf.sector([c.lon,c.lat],R.radiusKm,i*45-22.5,i*45+22.5,{units:'kilometers',steps:32});
+    let w=0; if(coverU){ try{ const x=turf.intersect(turf.featureCollection([coverU,sec])); if(x) w=turf.area(x); }catch(e){} } return {dir:d,pct:w/turf.area(sec)*100}; });
+  R.open=Math.max(0,100-R.pct.woodland-R.pct.orchard-R.pct.scrub-R.pct.builtup);
+}
+function renderC(){
+  const R=S.C; layers.c.clearLayers(); layers.c._labels=[]; if(!R) return;
+  recalcC(R); codes(R.list,C_PRE,'cls');
+  for(const k of ['builtup','scrub','orchard','woodland']) if(R.U[k]) L.geoJSON(R.U[k],{style:{...C_STY[k],weight:1},interactive:false}).addTo(layers.c);
+  R.list.forEach(p=>{ if(p.status==='rejected') return;
+    mapLabel(layers.c,p,labTxt(p.code,p.cls,p.name),p.cls,renderC)
+     .bindPopup(`<b>${p.code}</b> ${C_KINDS[p.cls]}<br>${p.ha.toFixed(1)} ha<br>${p.mgrs}<br>${p.h!=null?p.h.toFixed(0)+' m':''}`); });
+  const f=v=>Math.round(v)+'%';
+  $('sWood').textContent=f(R.pct.woodland); $('sOrch').textContent=f(R.pct.orchard); $('sBuilt').textContent=f(R.pct.builtup); $('sOpen').textContent=f(R.open);
+  $('sectTab').innerHTML='<tr><th>Sektor</th>'+R.sectors.map(s=>`<th>${s.dir}</th>`).join('')+'</tr><tr><td>las</td>'+R.sectors.map(s=>`<td>${Math.round(s.pct)}%</td>`).join('')+'</tr>';
+  $('cTab').innerHTML='<tr><th>No</th><th>Typ / nazwa</th><th>ha</th><th>MGRS</th><th>Od OBJ</th><th>Status</th></tr>'+
+    R.list.map((p,i)=>`<tr><td>${p.code}${p.src==='analyst'?'<br><span class="qa" title="dodane przez analityka">A</span>':''}</td><td>${typeSel(i,'C',C_KINDS,p.cls)}${nameIn(i,p.name)}</td><td>${p.ha.toFixed(0)}</td><td class="mono">${p.mgrs}</td><td>${p.db}</td><td>${stSel(i,'C')}</td></tr>`).join('')+
+    (R.qa.length?`<tr><td colspan="6" class="qa">⚠ Podejrzane geometrie OSM: ${R.qa.map(q=>`${q.cls} ${q.ha.toFixed(0)} ha (${q.nv} wierzch.${q.tainted?', niekompletna':''})`).join('; ')}</td></tr>`:'');
+  bindEdit($('cTab'),R.list,'cls',renderC);
+  if(!dirty.C) $('cText').value=cText(R,{objName:S.obj.name,enemyDir:$('enemyDir').value});
+  $('cOut').style.display='';
+}
+
+// ---------- O: widok z edycją ----------
+function drawOGeom(k,g){
+  const gt=(g.geometry||g).type;
+  if(gt==='Point'){ const [lon,lat]=(g.geometry||g).coordinates;
+    if(['bridge','viaduct','unknown'].includes(k)){ bridgeSymbol(layers.o,{coordinates:[[lon-0.0008,lat],[lon+0.0008,lat]]},O_STY[k].color); return; }
+    if(k==='ford') L.circleMarker([lat,lon],{radius:7,color:'#fff',weight:2,fillColor:'#1565c0',fillOpacity:1,interactive:false}).addTo(layers.o);
+    else { const P=turf.point([lon,lat]), d=(b)=>{const c=turf.destination(P,0.06,b).geometry.coordinates;return [c[1],c[0]];};
+      [[45,225],[135,315]].forEach(([b1,b2])=>{ L.polyline([d(b1),d(b2)],{color:'#fff',weight:8,lineCap:'round',interactive:false}).addTo(layers.o); });
+      [[45,225],[135,315]].forEach(([b1,b2])=>{ L.polyline([d(b1),d(b2)],{color:'#6a1b9a',weight:4.5,lineCap:'round',interactive:false}).addTo(layers.o); }); }
+    return; }
+  if(['bridge','viaduct','unknown'].includes(k) && /LineString/.test(gt)){ lines(g).forEach(c=>bridgeSymbol(layers.o,{coordinates:c},O_STY[k].color)); return; }
+  if(LINE_K.includes(k)) L.geoJSON(g,{style:{color:'#ffffff',weight:O_STY[k].weight+3,opacity:.9},interactive:false}).addTo(layers.o);
+  L.geoJSON(g,{style:O_STY[k].weight||O_STY[k].fillColor?O_STY[k]:{color:O_STY[k].color,weight:4},interactive:false}).addTo(layers.o);
+  if(k==='rail') L.geoJSON(g,{style:{color:'#ffffff',weight:2,dashArray:'7 7'},interactive:false}).addTo(layers.o);
+}
+function renderO(){
+  const R=S.O; layers.o.clearLayers(); layers.o._labels=[]; if(!R) return;
+  R.items.forEach(i=>{ if(i.kind!==i.kind0||!i.type) i.type=K_NAME[i.kind]; });
+  codes(R.items,O_PRE,'kind');
+  const order=['wetland','water','river','motorway','rail','power','viaduct','unknown','bridge','ford','obstacle'];
+  const act=R.items.filter(i=>i.status!=='rejected');
+  order.forEach(k=>act.filter(i=>i.kind===k).forEach(i=>i.geoms.forEach(g=>drawOGeom(k,g))));
+  ensureDefs();
+  act.forEach(i=>mapLabel(layers.o,i,labTxt(i.code,i.kind,i.name),i.kind,renderO)
+    .bindPopup(`<b>${i.code}</b> ${esc(O_KINDS[i.kind])} ${esc(i.name)}<br>${esc(i.detail)}<br>${i.mgrs}<br>${i.db}`));
+  $('oTab').innerHTML='<tr><th>No</th><th>Typ / nazwa</th><th>Szczegóły</th><th>MGRS</th><th>Od OBJ</th><th>Status</th></tr>'+
+    R.items.map((i,n)=>`<tr><td>${i.code}${i.src==='analyst'?'<br><span class="qa" title="dodane przez analityka">A</span>':''}</td><td>${typeSel(n,'O',O_KINDS,i.kind)}${nameIn(n,i.name)}</td><td>${esc(i.detail)}${i.mlcWarn?' <span class="qa">⚠ &lt; MLC</span>':''}</td><td class="mono">${i.mgrs}</td><td>${i.db}</td><td>${stSel(n,'O')}</td></tr>`).join('');
+  bindEdit($('oTab'),R.items,'kind',renderO);
+  if(!dirty.O) $('oText').value=oText(R,{objName:S.obj.name});
+  $('oOut').style.display='';
+}
+
+// ---------- Dodawanie obiektów przez analityka ----------
+let drawSt=null;
+function startDraw(mod){
+  const R={C:S.C,O:S.O,K:S.K,A:S.A}[mod]; if(!R){ msg(mod.toLowerCase()+'Msg','Najpierw uruchom analizę '+mod+'.','err'); return; }
+  const kind=$('addKind'+mod).value, gt=GEOM_OF[kind];
+  drawSt={mod,kind,gt,pts:[],tmp:L.layerGroup().addTo(map)}; setMode('draw'); map.doubleClickZoom.disable();
+  $('finish'+mod).style.display=(gt==='line'||gt==='area')?'':'none';
+  msg(mod.toLowerCase()+'Msg',{point:'Kliknij punkt na mapie.',line2:'Kliknij dwa punkty: początek i koniec mostu.',line:'Klikaj kolejne punkty linii, zakończ dwuklikiem lub przyciskiem „Zakończ”.',area:'Klikaj wierzchołki obszaru, zakończ dwuklikiem lub przyciskiem „Zakończ”.'}[gt]);
+}
+function drawClick(ll){
+  const d=drawSt; d.pts.push([ll.lng,ll.lat]); d.tmp.clearLayers();
+  const lls=d.pts.map(p=>[p[1],p[0]]);
+  lls.forEach(p=>L.circleMarker(p,{radius:4,color:'#e11d48',weight:2,fillOpacity:1,interactive:false}).addTo(d.tmp));
+  if(lls.length>1) (d.gt==='area'?L.polygon:L.polyline)(lls,{color:'#e11d48',weight:2,dashArray:'5 4',interactive:false}).addTo(d.tmp);
+  if(d.gt==='point'||(d.gt==='line2'&&d.pts.length===2)) finishDraw();
+}
+function finishDraw(){
+  const d=drawSt; if(!d) return; map.removeLayer(d.tmp); drawSt=null; setMode(null); map.doubleClickZoom.enable(); $('finish'+d.mod).style.display='none';
+  const need={point:1,line2:2,line:2,area:3}[d.gt]; const pts=d.pts.filter((p,i,a)=>!i||p[0]!==a[i-1][0]||p[1]!==a[i-1][1]);
+  if(pts.length<need){ msg(d.mod.toLowerCase()+'Msg','Za mało punktów – anulowano.','err'); return; }
+  const geom = d.gt==='point'?turf.point(pts[0]) : d.gt==='area'?turf.polygon([[...pts,pts[0]]]) : turf.lineString(pts);
+  const name=$('addName'+d.mod).value.trim(); $('addName'+d.mod).value='';
+  let rp, detail='';
+  if(d.gt==='area'){ rp=turf.pointOnFeature(geom).geometry.coordinates; }
+  else if(d.gt==='point'){ rp=pts[0]; } else { rp=turf.along(geom,turf.length(geom)/2).geometry.coordinates; }
+  const base={src:'analyst',status:'accepted',name,lat:rp[1],lon:rp[0],mgrs:toMgrs(rp[1],rp[0]),db:dbTxt(rp[1],rp[0])};
+  if(d.mod==='C'){
+    const g=clipAO(geom,S.C), ha=g?turf.area(g)/1e4:turf.area(geom)/1e4;
+    S.C.list.push({...base,cls:d.kind,cls0:d.kind,ha,geom,h:null}); renderC();
+  } else if(d.mod==='A'){
+    const isR=d.kind==='route', end=pts[pts.length-1], brg=(turf.bearing(turf.point([S.obj.lon,S.obj.lat]),turf.point(end))+360)%360;
+    const used=S.A.items.filter(i=>i.kind==='route').map(i=>i.color), col=ROUTE_COLS.find(c=>!used.includes(c))||ROUTE_COLS[0];
+    S.A.items.push({...base,kind:d.kind,kind0:d.kind,name:name||(isR?'Route '+card(brg):'Choke point'),dir:isR?card(brg):undefined,color:isR?col:undefined,len:isR?turf.length(geom):undefined,
+      detail:isR?`${turf.length(geom).toFixed(1)} km, drawn by analyst`:'marked by analyst',geoms:[geom]}); renderA();
+  } else if(d.mod==='K'){
+    const h=S.K.grid?gH(S.K.grid,rp[1],rp[0]):null;
+    S.K.items.push({...base,kind:d.kind,kind0:d.kind,h,detail:(h!=null?h.toFixed(0)+' m, ':'')+'marked by analyst',why:'',geoms:[geom]}); renderK();
+  } else {
+    if(d.gt==='area') detail=`${(turf.area(geom)/1e4).toFixed(1)} ha`;
+    else if(d.gt==='line') detail=`${turf.length(geom).toFixed(1)} km`;
+    else if(d.gt==='line2') detail='added by analyst';
+    S.O.items.push({...base,kind:d.kind,detail,geoms:[geom]}); renderO();
+  }
+  msg(d.mod.toLowerCase()+'Msg','Dodano obiekt (źródło: analityk, wiarygodność A).','ok');
+}
+function fillKinds(id,kinds){ $(id).innerHTML=Object.entries(kinds).map(([k,v])=>`<option value="${k}">${v}</option>`).join(''); }
+fillKinds('addKindC',C_KINDS); fillKinds('addKindO',O_KINDS);
+$('addC').onclick=()=>startDraw('C'); $('addO').onclick=()=>startDraw('O');
+$('finishC').onclick=finishDraw; $('finishO').onclick=finishDraw;
+map.on('dblclick',e=>{ if(drawSt){ L.DomEvent.stop(e); finishDraw(); } });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&drawSt){ map.removeLayer(drawSt.tmp); const m=drawSt.mod; drawSt=null; setMode(null); map.doubleClickZoom.enable(); $('finish'+m).style.display='none'; msg(m.toLowerCase()+'Msg','Anulowano.'); } });
+
+// ---------- A – uruchomienie, widok, edycja ----------
+Object.assign(K_NAME,{route:'Route',choke:'Choke point'}); Object.assign(CAT_FILL,{route:'#ffffff',choke:'#ffe4e6'});
+Object.assign(GEOM_OF,{route:'line',choke:'point'});
+$('runA').onclick=async()=>{
+  if(!S.obj) return; const btn=$('runA'); btn.disabled=true;
+  try{
+    const bb=turf.bbox(turf.circle([S.obj.lon,S.obj.lat],S.radius+0.3,{units:'kilometers'})), b=`${bb[1]},${bb[0]},${bb[3]},${bb[2]}`;
+    const pb=turf.bbox(turf.circle([S.obj.lon,S.obj.lat],S.radius+10,{units:'kilometers'})), p=`${pb[1]},${pb[0]},${pb[3]},${pb[2]}`;
+    const q=`[out:json][timeout:120];(
+      way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|track)(_link)?$"](${b});
+      node["railway"~"^(level_crossing|crossing)$"](${b}););out geom;
+      node["place"~"^(city|town|village)$"](${p});out;`;
+    const data=await overpass(q,u=>msg('aMsg','Pobieranie sieci dróg OSM: '+new URL(u).host+' …'));
+    msg('aMsg','Wyznaczanie tras i choke pointów…'); await new Promise(r=>setTimeout(r,20));
+    const wood=S.C&&S.C.U&&S.C.U.woodland||null;
+    const R=analyzeA(data,S.obj,S.radius,{mlc:+$('mlc').value||40,tracks:$('aTracks').checked,maxRoutes:+$('aMax').value||6,wood});
+    R.items.forEach(i=>{ i.mgrs=toMgrs(i.lat,i.lon); i.db=dbTxt(i.lat,i.lon); });
+    S.A=R; dirty.A=false; renderA();
+    msg('aMsg',`Gotowe. Tras: ${R.items.filter(i=>i.kind==='route').length}, choke pointów: ${R.items.filter(i=>i.kind==='choke').length}.`+(wood?'':' Uruchom najpierw C, aby wykrywać przejścia przez las.')+' Zatwierdź, odrzuć lub popraw pozycje.','ok');
+  }catch(e){ console.error(e); msg('aMsg','Błąd: '+e.message,'err'); }
+  btn.disabled=false;
+};
+function arrowHead(layer,coords,col){
+  const n=coords.length; if(n<2) return; const a=turf.point(coords[n-2]), b=turf.point(coords[n-1]), br=turf.bearing(a,b);
+  const t=turf.destination(b,0.0,br).geometry.coordinates, l=turf.destination(b,0.16,br+155).geometry.coordinates, r=turf.destination(b,0.16,br-155).geometry.coordinates;
+  L.polygon([[t[1],t[0]],[l[1],l[0]],[r[1],r[0]]],{color:'#fff',weight:2,fillColor:col,fillOpacity:1,interactive:false}).addTo(layer);
+}
+function renderA(){
+  const R=S.A; layers.a.clearLayers(); layers.a._labels=[]; if(!R) return;
+  codes(R.items,A_PRE,'kind'); aFix(R);
+  const act=R.items.filter(i=>i.status!=='rejected');
+  // odcinki wspólne kilku tras – szare, unikalne – w kolorze trasy
+  const rts=act.filter(i=>i.kind==='route'), ek=(a,b)=>a<b?a+'_'+b:b+'_'+a, cnt={};
+  rts.forEach(i=>{ if(i.path) for(let k=1;k<i.path.length;k++){ const e=ek(i.path[k-1],i.path[k]); cnt[e]=(cnt[e]||0)+1; } });
+  const drawn=new Set(); R.hasCommon=false;
+  const runLine=(ll,col)=>{ if(ll.length<2) return; L.polyline(ll,{color:'#fff',weight:10,opacity:.95,interactive:false}).addTo(layers.a); L.polyline(ll,{color:col,weight:5.5,interactive:false}).addTo(layers.a); };
+  rts.forEach(i=>i.geoms.forEach(g=>{ const cs=(g.geometry||g).coordinates, col=i.color||'#111';
+    if(!i.path){ runLine(cs.map(c=>[c[1],c[0]]),col); arrowHead(layers.a,cs,col); return; }
+    let run=[], shared=null;
+    for(let k=1;k<cs.length;k++){ const e=k<i.path.length?ek(i.path[k-1],i.path[k]):null, sh=e?cnt[e]>1:false;
+      if(sh!==shared&&run.length){ if(shared){ if(!drawn.has(run.key)){ runLine(run,'#555555'); drawn.add(run.key); R.hasCommon=true; } } else runLine(run,col); run=[run[run.length-1]]; run.key=''; }
+      shared=sh; if(!run.length) run.push([cs[k-1][1],cs[k-1][0]]); run.push([cs[k][1],cs[k][0]]); run.key=(run.key||'')+(e||'')+'|'; }
+    if(run.length){ if(shared){ if(!drawn.has(run.key)){ runLine(run,'#555555'); drawn.add(run.key); R.hasCommon=true; } } else runLine(run,col); }
+    arrowHead(layers.a,cs,col); }));
+  act.filter(i=>i.kind==='choke').forEach(i=>{ L.circle([i.lat,i.lon],{radius:140,color:'#fff',weight:7,fill:false,interactive:false}).addTo(layers.a);
+    L.circle([i.lat,i.lon],{radius:140,color:'#e11d48',weight:i.shared?4.5:3,fillColor:'#fff',fillOpacity:.25,interactive:false}).addTo(layers.a); });
+  act.forEach(i=>mapLabel(layers.a,i,labTxt(i.code,i.kind,i.name),i.kind,renderA)
+    .bindPopup(`<b>${i.code}</b> ${esc(i.name)}<br>${esc(i.detailShow||i.detail||'')}<br>${i.mgrs}<br>${i.db}`));
+  const colSel=(n,c)=>`<select class="col" data-i="${n}" style="background:${c};color:#fff">`+ROUTE_COLS.map(x=>`<option value="${x}" style="background:${x}" ${x===c?'selected':''}>■</option>`).join('')+'</select>';
+  $('aTab').innerHTML='<tr><th>No</th><th>Typ / nazwa</th><th>Szczegóły</th><th>MGRS</th><th>Od OBJ</th><th>Status</th></tr>'+
+    R.items.map((i,n)=>`<tr><td>${i.code}${i.src==='analyst'?'<br><span class="qa" title="dodane przez analityka">A</span>':''}</td><td>${typeSel(n,'A',A_KINDS,i.kind)}${nameIn(n,i.name)}${i.kind==='route'?colSel(n,i.color||'#111111'):''}</td><td>${esc(i.detailShow||i.detail||'')}${i.mlcWarn&&(i.mlcWarn===true||i.mlcWarn.length)?' <span class="qa">⚠ &lt; MLC</span>':''}${i.shared?' <span class="qa">wspólny</span>':''}</td><td class="mono">${i.mgrs}</td><td>${i.db}</td><td>${stSel(n,'A')}</td></tr>`).join('');
+  bindEdit($('aTab'),R.items,'kind',renderA);
+  $('aTab').querySelectorAll('select.col').forEach(s=>s.onchange=()=>{ R.items[+s.dataset.i].color=s.value; renderA(); });
+  if(!dirty.A) $('aText').value=aText(R,{objName:S.obj.name,enemyDir:$('enemyDir').value});
+  $('aOut').style.display='';
+}
+$('regenA').onclick=()=>{ if(S.A){ dirty.A=false; $('aText').value=aText(S.A,{objName:S.obj.name,enemyDir:$('enemyDir').value}); } };
+$('copyA').onclick=()=>copyTable([['No','Name','Details','MGRS','From OBJ'],...S.A.items.filter(i=>i.status!=='rejected').map(i=>[i.code,i.name,i.detailShow||i.detail||'',i.mgrs,i.db])]);
+$('copyAText').onclick=()=>navigator.clipboard.writeText($('aText').value);
+$('mapA').onclick=()=>copyMap('A');
+fillKinds('addKindA',A_KINDS); $('addA').onclick=()=>startDraw('A'); $('finishA').onclick=finishDraw;
+
+// ---------- K – Key Terrain ----------
+const K_KINDS={khill:'Dominant height',kcross:'Crossing',kjunc:'Road junction',kdefile:'Defile',kother:'Key terrain (other)'};
+const K_PRE={khill:'KH',kcross:'KB',kjunc:'KJ',kdefile:'KD',kother:'KX'};
+const KCOL={khill:'#8d5524',kcross:'#c026d3',kjunc:'#e11d48',kdefile:'#2e7d32',kother:'#7c3aed'};
+Object.assign(K_NAME,K_KINDS); Object.assign(CAT_FILL,{khill:'#f1e4d3',kcross:'#fae8ff',kjunc:'#ffe4e6',kdefile:'#dcfce7',kother:'#ede9fe'});
+Object.assign(GEOM_OF,{khill:'point',kcross:'point',kjunc:'point',kdefile:'point',kother:'point'});
+
+// siatka wysokości NMT GUGiK w rejonie (układ PL-1992, i = północ, j = wschód) – wspólna z przyszłym modułem Observation
+async function nmtGrid(center,radiusKm,onProg){
+  const c=toPL(center.lat,center.lon), R=radiusKm*1000, step=Math.max(100,Math.round(R*2/44/10)*10);
+  const RB=R+Math.max(600,3*step); // pas poza rejonem, żeby nie brać za szczyt zbocza rosnącego za granicą
+  const n=Math.ceil(RB/step), size=2*n+1, cells=[];
+  for(let i=0;i<size;i++) for(let j=0;j<size;j++){ const dx=(i-n)*step, dy=(j-n)*step; if(dx*dx+dy*dy<=RB*RB) cells.push({i,j,x:c.x+dx,y:c.y+dy}); }
+  const h=new Array(size*size).fill(null), chunks=[]; for(let k=0;k<cells.length;k+=150) chunks.push(cells.slice(k,k+150));
+  let next=0, done=0, ok=0;
+  async function worker(){ while(next<chunks.length){ const ch=chunks[next++];
+    try{ const r=await fetch('https://services.gugik.gov.pl/nmt/?request=GetHByPointList&list='+encodeURIComponent(ch.map(p=>`${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(',')));
+      const v=(await r.text()).split(',').map(s=>s.trim().split(/\s+/)).filter(a=>a.length>=3).map(a=>parseFloat(a[2]));
+      ch.forEach((p,k)=>{ if(isFinite(v[k])&&v[k]>-100){ h[p.i*size+p.j]=v[k]; ok++; } });
+    }catch(e){}
+    done+=ch.length; onProg&&onProg(done,cells.length); } }
+  await Promise.all([worker(),worker(),worker(),worker()]);
+  return {step,n,size,x0:c.x,y0:c.y,h,rAO:R,cells:cells.length,ok};
+}
+const gIn=(G,i,j)=>((i-G.n)**2+(j-G.n)**2)*G.step*G.step<=G.rAO*G.rAO;
+const gAt=(G,i,j)=>(i<0||j<0||i>=G.size||j>=G.size)?null:G.h[i*G.size+j];
+const gLL=(G,i,j)=>fromPL(G.x0+(i-G.n)*G.step,G.y0+(j-G.n)*G.step);
+function gH(G,lat,lon){ const p=toPL(lat,lon), i=Math.round((p.x-G.x0)/G.step)+G.n, j=Math.round((p.y-G.y0)/G.step)+G.n;
+  for(let r=0;r<=2;r++) for(let a=-r;a<=r;a++) for(let b=-r;b<=r;b++){ const v=gAt(G,i+a,j+b); if(v!=null) return v; } return null; }
+function inDir(lat,lon,dir){ if(!dir||!S.obj) return false; const b=(turf.bearing(turf.point([S.obj.lon,S.obj.lat]),turf.point([lon,lat]))+360)%360;
+  return Math.abs(((b-DIRS.indexOf(dir)*45+540)%360)-180)<=45; }
+
+function analyzeK(G,center,radiusKm,o){
+  const vals=G.h.filter((v,q)=>v!=null&&gIn(G,Math.floor(q/G.size),q%G.size)).sort((a,b)=>a-b); if(vals.length<10) throw new Error('Brak danych wysokościowych NMT dla rejonu (serwis GUGiK nie odpowiedział).');
+  const med=vals[vals.length>>1], objH=gH(G,center.lat,center.lon), C=turf.point([center.lon,center.lat]);
+  const stats={min:vals[0],max:vals[vals.length-1],med,obj:objH,relief:vals[vals.length-1]-vals[0],step:G.step};
+  const near=(a,b,km)=>turf.distance(turf.point([a.lon,a.lat]),turf.point([b.lon,b.lat]))<km;
+  const brgCard=(lat,lon)=>card((turf.bearing(C,turf.point([lon,lat]))+360)%360);
+  const items=[];
+  // 1) dominujące wzniesienia: lokalne maksima siatki z wyraźną deniwelacją wokół
+  const k1=2, kr=Math.max(2,Math.ceil(600/G.step)), cand=[];
+  for(let i=0;i<G.size;i++) for(let j=0;j<G.size;j++){ const h=gAt(G,i,j); if(h==null||!gIn(G,i,j)) continue;
+    let top=true, lo=h;
+    for(let a=-kr;a<=kr&&top;a++) for(let b=-kr;b<=kr;b++){ if(!a&&!b) continue; const v=gAt(G,i+a,j+b); if(v==null) continue;
+      if(Math.abs(a)<=k1&&Math.abs(b)<=k1&&v>h){ top=false; break; } if(v<lo) lo=v; }
+    if(top && h-lo>=3 && h-med>=3) cand.push({i,j,h,prom:h-lo,rel:h-med}); }
+  cand.sort((a,b)=>(b.rel+b.prom)-(a.rel+a.prom));
+  const hills=[]; for(const c of cand){ const ll=gLL(G,c.i,c.j); if(hills.some(x=>near(x,ll,0.8))) continue; hills.push({...c,lat:ll.lat,lon:ll.lon}); if(hills.length>=4) break; }
+  hills.forEach(x=>{
+    const pk=(o.peaks||[]).filter(p=>near(p,x,0.4)).sort((a,b)=>turf.distance(turf.point([a.lon,a.lat]),turf.point([x.lon,x.lat]))-turf.distance(turf.point([b.lon,b.lat]),turf.point([x.lon,x.lat])))[0];
+    let wooded=false; if(o.wood){ try{ wooded=turf.booleanPointInPolygon(turf.point([x.lon,x.lat]),o.wood); }catch(e){} }
+    const over=objH!=null&&x.h-objH>=5;
+    items.push({kind:'khill',kind0:'khill',src:'auto',status:'auto',name:pk?pk.name:'',lat:x.lat,lon:x.lon,h:x.h,rel:x.rel,over,wooded,
+      score:x.rel+x.prom+(over?10:0)+(inDir(x.lat,x.lon,o.enemyDir)?8:0),
+      detail:`${x.h.toFixed(0)} m, +${x.rel.toFixed(0)} m above AO median, local relief ${x.prom.toFixed(0)} m`,
+      why:[over?`overlooks OBJ (+${(x.h-objH).toFixed(0)} m)`:'',`observation over ${brgCard(x.lat,x.lon)} part of AO`,wooded?'wooded – limited fields of view':''].filter(Boolean).join('; ')});
+  });
+  // 2) przeprawy z modułu O
+  if(o.O){ o.O.items.filter(i=>i.status!=='rejected'&&['bridge','ford','unknown'].includes(i.kind))
+    .map(i=>({i,s:{bridge:6,ford:4,unknown:3}[i.kind]+(i.mlcWarn?1:0)+(inDir(i.lat,i.lon,o.enemyDir)?4:0)-turf.distance(C,turf.point([i.lon,i.lat]))*0.3}))
+    .sort((a,b)=>b.s-a.s).slice(0,4).forEach(({i,s})=>items.push({kind:'kcross',kind0:'kcross',src:'auto',status:'auto',name:i.name||'',ref:i.code,lat:i.lat,lon:i.lon,score:s,
+      detail:`${i.code} ${O_KINDS[i.kind]}${i.detail?', '+i.detail:''}`,why:'control of crossing over the obstacle'+(i.mlcWarn?' (below MLC)':'')})); }
+  // 3) choke pointy z modułu A: wspólne węzły, mosty na trasach, przesmyki leśne
+  if(o.A){ o.A.items.filter(i=>i.kind==='choke'&&i.status!=='rejected').forEach(c=>{
+    const subs=c.subs||[], br=subs.includes('bridge'), df=subs.includes('woodland defile'), rts=(c.onRoutes||[]).join('/')||'routes';
+    const dup=items.find(x=>x.kind==='kcross'&&near(x,c,0.3));
+    if(dup){ dup.score+=c.shared?4:1; dup.why+=`; on ${rts}`; return; }
+    if(!c.shared&&!br&&!df) return;
+    const kind=br?'kcross':(df&&!c.shared)?'kdefile':'kjunc';
+    items.push({kind,kind0:kind,src:'auto',status:'auto',name:'',ref:c.code,lat:c.lat,lon:c.lon,
+      score:(c.shared?(c.onRoutes||[]).length*4:0)+(br?6:0)+(df?3:0)+(inDir(c.lat,c.lon,o.enemyDir)?4:0),
+      detail:`${c.code} ${c.detailShow||c.detail||''}`.trim(),why:kind==='kdefile'?'movement canalised through woodland':`controls movement on ${rts}`}); }); }
+  const lim={khill:4,kcross:4,kjunc:4,kdefile:2}, cnt={};
+  const out=items.sort((a,b)=>b.score-a.score).filter(x=>(cnt[x.kind]=(cnt[x.kind]||0)+1)<=(lim[x.kind]||4));
+  out.forEach(x=>{ if(x.h==null) x.h=gH(G,x.lat,x.lon); x.geoms=[turf.point([x.lon,x.lat])]; });
+  const order=Object.keys(K_KINDS); out.sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind)||b.score-a.score);
+  return {items:out,stats,radiusKm,grid:G};
+}
+
+function kText(R,ctx){
+  const o=ctx.objName||'the OBJ', act=R.items.filter(i=>i.status!=='rejected'), k=x=>act.filter(i=>i.kind===x), st=R.stats, t=ctx.task||'defend', L=[];
+  const pos=i=>`${i.mgrs}, ${i.db}`, cd=a=>a.map(i=>i.code).join(', '), hs=i=>i.h!=null?` ${i.h.toFixed(0)} m`:'';
+  L.push(`K – KEY TERRAIN (AO radius ${R.radiusKm} km around ${o})`);
+  L.push(`• Relief ${st.min.toFixed(0)}–${st.max.toFixed(0)} m a.s.l. (${st.relief.toFixed(0)} m)`+(st.obj!=null?`; ${o} at ${st.obj.toFixed(0)} m.`:'.'));
+  k('khill').forEach(i=>L.push(`• ${i.code} ${i.name||'Height'}${hs(i)} – ${pos(i)}; ${i.why||i.detail}.`));
+  k('kcross').forEach(i=>L.push(`• ${i.code} ${i.name||'Crossing'} – ${i.detail}; ${pos(i)}.`));
+  k('kjunc').forEach(i=>L.push(`• ${i.code} ${i.name||'Road junction'} – ${i.why||i.detail}; ${pos(i)}.`));
+  k('kdefile').forEach(i=>L.push(`• ${i.code} ${i.name||'Defile'} – ${i.detail}; ${pos(i)}.`));
+  k('kother').forEach(i=>L.push(`• ${i.code} ${i.name||'Key terrain'}${hs(i)} – ${pos(i)}.`));
+  L.push(''); L.push('CONCLUSIONS');
+  const hl=k('khill');
+  if(hl.length){ const top=hl[0];
+    if(t==='attack') L.push(`• Seize ${top.code} early – it provides observation and fire support over ${o} and its approaches.`);
+    else if(t==='recon') L.push(`• Establish OPs on ${cd(hl)} – best observation over the AO.`);
+    else L.push(`• ${top.code} is the dominant height${top.over?' overlooking '+o:''} – hold or keep under observation; its loss exposes ${o} to observation and direct fire.`);
+    const wd=hl.filter(i=>i.wooded); if(wd.length) L.push(`• ${cd(wd)} wooded – fields of view limited; observation requires elevated posts or clearing.`);
+  } else L.push(`• AO relatively flat (relief ${st.relief.toFixed(0)} m) – key terrain defined by crossings and road junctions rather than heights.`);
+  const cr=k('kcross'); if(cr.length) L.push(t==='attack'?`• Secure crossings ${cd(cr)} to keep freedom of movement across the obstacle.`:t==='recon'?`• Monitor crossings ${cd(cr)} – movement across the obstacle is limited to these points.`:`• Control of crossings ${cd(cr)} denies enemy movement across the obstacle and canalises the approach.`);
+  const jn=k('kjunc'); if(jn.length) L.push(`• ${cd(jn)} control${jn.length>1?'':'s'} movement on several routes – `+(t==='recon'?'observe to determine the direction of enemy movement.':t==='attack'?'secure to keep freedom of manoeuvre.':`block or observe to control access to ${o}.`));
+  const df=k('kdefile'); if(df.length) L.push(`• Defile${df.length>1?'s':''} ${cd(df)} – `+(t==='attack'?'enemy ambush risk; clear before passage.':'favourable for blocking and ambush.'));
+  if(ctx.enemyDir){ const e=act.filter(i=>inDir(i.lat,i.lon,ctx.enemyDir)); if(e.length) L.push(`• Key terrain in enemy direction (${ctx.enemyDir}): ${cd(e)} – priority for surveillance and early warning.`); }
+  L.push(`• Data: GUGiK NMT (grid ${st.step} m) and OSM (confidence B) – draft for the commander's decision; verify on the ground.`);
+  return L.join('\n');
+}
+
+$('runK').onclick=async()=>{
+  if(!S.obj) return; const btn=$('runK'); btn.disabled=true;
+  try{
+    const bb=turf.bbox(turf.circle([S.obj.lon,S.obj.lat],S.radius,{units:'kilometers'})), b=`${bb[1]},${bb[0]},${bb[3]},${bb[2]}`;
+    const peaksP=Promise.race([overpass(`[out:json][timeout:25];node["natural"~"^(peak|hill)$"]["name"](${b});out;`).then(d=>d.elements.map(e=>({name:e.tags.name,lat:e.lat,lon:e.lon}))).catch(()=>[]),new Promise(r=>setTimeout(()=>r([]),20000))]);
+    const G=await nmtGrid(S.obj,S.radius,(d,n)=>msg('kMsg',`Pobieranie wysokości z NMT GUGiK… ${Math.round(d/n*100)}%`));
+    msg('kMsg','Nazwy wzniesień z OSM…'); const peaks=await peaksP;
+    const R=analyzeK(G,S.obj,S.radius,{peaks,O:S.O,A:S.A,wood:S.C&&S.C.U&&S.C.U.woodland||null,enemyDir:$('enemyDir').value});
+    R.items.forEach(i=>{ i.mgrs=toMgrs(i.lat,i.lon); i.db=dbTxt(i.lat,i.lon); });
+    S.K=R; dirty.K=false; renderK();
+    const miss=[!S.O&&'O (przeprawy)',!S.A&&'A (węzły dróg)',!S.C&&'C (zalesienie wzniesień)'].filter(Boolean);
+    msg('kMsg',`Gotowe. Kandydatów: ${R.items.length}.`+(G.ok<G.cells?` Brak wysokości dla ${G.cells-G.ok} z ${G.cells} punktów siatki.`:'')+(miss.length?` Uruchom też ${miss.join(', ')} i powtórz K.`:'')+' Zatwierdź lub odrzuć pozycje.','ok');
+  }catch(e){ console.error(e); msg('kMsg','Błąd: '+e.message,'err'); }
+  btn.disabled=false;
+};
+function renderK(){
+  const R=S.K; layers.k.clearLayers(); layers.k._labels=[]; if(!R) return;
+  codes(R.items,K_PRE,'kind');
+  const act=R.items.filter(i=>i.status!=='rejected');
+  act.forEach(i=>{ const col=KCOL[i.kind]||KCOL.kother, c=[i.lat,i.lon];
+    L.circle(c,{radius:230,color:'#fff',weight:7,fill:false,interactive:false}).addTo(layers.k);
+    L.circle(c,{radius:230,color:col,weight:3.5,dashArray:'10 6',fillColor:col,fillOpacity:.1,interactive:false}).addTo(layers.k);
+    if(i.kind==='khill'){ const P=turf.point([i.lon,i.lat]), v=[0,120,240].map(b=>{ const q=turf.destination(P,0.09,b).geometry.coordinates; return [q[1],q[0]]; });
+      L.polygon(v,{color:'#fff',weight:2,fillColor:col,fillOpacity:1,interactive:false}).addTo(layers.k); }
+    else L.circleMarker(c,{radius:6,color:'#fff',weight:2,fillColor:col,fillOpacity:1,interactive:false}).addTo(layers.k); });
+  act.forEach(i=>mapLabel(layers.k,i,labTxt(i.code,i.kind,i.name),i.kind,renderK)
+    .bindPopup(`<b>${i.code}</b> ${esc(K_KINDS[i.kind])} ${esc(i.name)}<br>${esc(i.detail)}<br>${esc(i.why||'')}<br>${i.mgrs}<br>${i.db}`));
+  const st=R.stats, f=v=>v!=null?Math.round(v):'–';
+  $('kMin').textContent=f(st.min); $('kMax').textContent=f(st.max); $('kObj').textContent=f(st.obj); $('kRel').textContent=f(st.relief)+' m';
+  $('kTab').innerHTML='<tr><th>No</th><th>Typ / nazwa</th><th>Dlaczego kluczowy</th><th>MGRS</th><th>Od OBJ</th><th>Status</th></tr>'+
+    R.items.map((i,n)=>`<tr><td>${i.code}${i.src==='analyst'?'<br><span class="qa" title="dodane przez analityka">A</span>':''}</td><td>${typeSel(n,'K',K_KINDS,i.kind)}${nameIn(n,i.name)}</td><td>${i.h!=null?i.h.toFixed(0)+' m. ':''}${esc(i.why||i.detail||'')}</td><td class="mono">${i.mgrs}</td><td>${i.db}</td><td>${stSel(n,'K')}</td></tr>`).join('');
+  bindEdit($('kTab'),R.items,'kind',renderK);
+  if(!dirty.K) $('kText').value=kText(R,{objName:S.obj.name,...ctx()});
+  $('kOut').style.display='';
+}
+$('regenK').onclick=()=>{ if(S.K){ dirty.K=false; $('kText').value=kText(S.K,{objName:S.obj.name,...ctx()}); } };
+$('copyK').onclick=()=>copyTable([['No','Key terrain','Why it matters','Elevation [m]','MGRS','From OBJ'],...S.K.items.filter(i=>i.status!=='rejected').map(i=>[i.code,K_KINDS[i.kind]+(i.name?' '+i.name:''),i.why||i.detail||'',i.h!=null?i.h.toFixed(0):'',i.mgrs,i.db])]);
+$('copyKText').onclick=()=>navigator.clipboard.writeText($('kText').value);
+$('mapK').onclick=()=>copyMap('K'); $('pptK').onclick=()=>exportSlides(['K']);
+fillKinds('addKindK',K_KINDS); $('addK').onclick=()=>startDraw('K'); $('finishK').onclick=finishDraw;
+
+</script>
+</body>
+</html>
