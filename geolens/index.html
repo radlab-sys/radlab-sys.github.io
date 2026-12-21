@@ -183,7 +183,7 @@ dialog::backdrop{background:rgba(17,24,39,.35)}
 <h2>Miejsce i czas</h2>
 <p class="hint" style="margin:0">Gdy materiał nie ma GPS ani georeferencji: kliknij miejsce na mapie. Tryb „Zaznacz obszar” (dwa kliknięcia: przeciwległe narożniki) wpisuje zasięg do „Obszarów zainteresowania” niżej.</p>
 <div id="gmap"></div>
-<div class="gm-bar"><button type="button" class="sec on" id="gmPick">Wskaż pozycję</button><button type="button" class="sec" id="gmBox">Zaznacz obszar</button><button type="button" class="sec" id="gmView">Obszar = widok mapy</button><button type="button" class="sec" id="gmFit">Pokaż wszystko</button><span class="hint" id="gmSt" role="status"></span></div>
+<div class="gm-bar"><button type="button" class="sec on" id="gmPick">Wskaż pozycję</button><button type="button" class="sec" id="gmBox">Zaznacz obszar</button><button type="button" class="sec" id="gmView">Obszar = widok mapy</button><button type="button" class="sec" id="gmFit">Pokaż wszystko</button><button type="button" class="sec" id="gmOcoka" title="Otwiera OCOKA w nowej karcie z tą pozycją jako obiektem; promień = „± km” z sekcji obszarów (maks. 15 km)">Otwórz w OCOKA ↗</button><span class="hint" id="gmSt" role="status"></span></div>
 <div class="grid" style="margin-top:12px">
 <label class="f">Szerokość (°)<input type="number" step="any" id="lat"></label>
 <label class="f">Długość (°)<input type="number" step="any" id="lon"></label>
@@ -206,7 +206,7 @@ dialog::backdrop{background:rgba(17,24,39,.35)}
 
 <section class="noprint" id="aoiSec">
 <h2>Obszary zainteresowania i pogoda</h2>
-<p class="hint">Zdefiniuj obszary: nazwa i zasięg W/S/E/N w stopniach WGS84. „Prognoza pogody” (12, 24 lub 48 h) łączy prognozy kilku państwowych służb meteorologicznych (ECMWF, DWD, Météo-France, UK Met Office, NOAA, DMI), pokazuje ich zgodność i porównuje z bieżącym pomiarem najbliższej stacji IMGW. „Wysokości terenu” liczą rzeźbę obszaru z państwowego NMT (GUGiK) lub z modelu Copernicus. Obszary i ustawienia zapisują się w tej przeglądarce.</p>
+<p class="hint">Zdefiniuj obszary: nazwa i zasięg W/S/E/N w stopniach WGS84. „Prognoza pogody” (12, 24 lub 48 h) łączy prognozy kilku państwowych służb meteorologicznych (ECMWF, DWD, Météo-France, UK Met Office, NOAA, DMI), pokazuje ich zgodność i porównuje z bieżącym pomiarem najbliższej stacji IMGW. „Wysokości terenu” liczą rzeźbę obszaru z państwowego NMT (GUGiK) lub z modelu europejskiego EU-DEM/SRTM. Obszary i ustawienia zapisują się w tej przeglądarce.</p>
 <div class="grid" style="grid-template-columns:2fr 1fr 1fr 1fr 1fr"><label class="f">Nazwa obszaru<input type="text" id="aoiname" placeholder="np. Rejon A"></label><label class="f">Zachód (lon)<input type="text" id="aoiw"></label><label class="f">Południe (lat)<input type="text" id="aois"></label><label class="f">Wschód (lon)<input type="text" id="aoie"></label><label class="f">Północ (lat)<input type="text" id="aoin"></label></div>
 <div class="bar"><button type="button" class="sec" id="aoifromlink">Wypełnij z linku do mapy / pól „Wektory”</button><button type="button" class="sec" id="aoifromtif">Wypełnij z GeoTIFF (materiał 1)</button><label class="f" style="margin:0;display:flex;gap:6px;align-items:center">± km <input type="number" id="aoikm" value="5" min="0.5" max="50" step="0.5" style="width:80px"></label><button type="button" class="sec" id="aoifrompos">Wypełnij wokół pozycji</button><button type="button" id="aoiadd" style="padding:8px 14px">Dodaj obszar</button></div>
 <div id="aoilist" style="margin-top:8px"></div>
@@ -216,8 +216,8 @@ dialog::backdrop{background:rgba(17,24,39,.35)}
 <div class="bar"><button type="button" id="fcgo" style="padding:10px 16px">Prognoza pogody: kilka modeli + pomiar IMGW</button><button type="button" class="sec" id="wxreset">Przywróć domyślne progi</button></div>
 <p id="wxst" class="hint" role="status"></p>
 <h3 style="font-size:1rem;margin:16px 0 6px">Wysokości terenu</h3>
-<p class="hint">Dla Polski: państwowy Numeryczny Model Terenu GUGiK (z lotniczego skanowania laserowego, siatka 1 m). Poza Polską lub gdy GUGiK nie odpowiada: Copernicus DEM GLO-90 (satelitarny, 90 m). OpenStreetMap nie zawiera modelu wysokości terenu, tylko pojedyncze punkty (np. szczyty).</p>
-<div class="grid" style="grid-template-columns:2fr 1fr 2fr"><label class="f">Źródło<select id="elvsrc"><option value="auto" selected>Automatycznie: GUGiK NMT (Polska), poza Polską Copernicus</option><option value="cop">Tylko Copernicus DEM GLO-90</option></select></label><label class="f">Gęstość siatki<select id="elvn"><option value="11">11 × 11 (121 pkt)</option><option value="21" selected>21 × 21 (441 pkt)</option><option value="31">31 × 31 (961 pkt)</option></select></label><div class="bar" style="margin-top:18px"><button type="button" id="elvgo" style="padding:10px 16px">Analizuj wysokości obszarów</button></div></div>
+<p class="hint">Dla Polski: państwowy Numeryczny Model Terenu GUGiK (z lotniczego skanowania laserowego, siatka 1 m). Poza Polską lub gdy GUGiK nie odpowiada: EU-DEM/SRTM (siatka ok. 30 m, szybkie kafle bez limitu zapytań); awaryjnie Copernicus GLO-90. OpenStreetMap nie zawiera modelu wysokości terenu, tylko pojedyncze punkty (np. szczyty).</p>
+<div class="grid" style="grid-template-columns:2fr 1fr 2fr"><label class="f">Źródło<select id="elvsrc"><option value="auto" selected>Automatycznie: GUGiK NMT (Polska), poza Polską EU-DEM/SRTM</option><option value="cop">Tylko EU-DEM/SRTM (bez GUGiK)</option></select></label><label class="f">Gęstość siatki<select id="elvn"><option value="11">11 × 11 (121 pkt)</option><option value="21" selected>21 × 21 (441 pkt)</option><option value="31">31 × 31 (961 pkt)</option></select></label><div class="bar" style="margin-top:18px"><button type="button" id="elvgo" style="padding:10px 16px">Analizuj wysokości obszarów</button></div></div>
 <div class="grid" style="grid-template-columns:2fr 2fr 1fr 1fr"><label class="f">Profil: punkt A (szer., dł.)<input type="text" id="pfa" placeholder="np. 50.0612, 19.9366"></label><label class="f">Punkt B (szer., dł.)<input type="text" id="pfb" placeholder="np. 50.0700, 19.9600"></label><div class="bar" style="margin-top:18px"><button type="button" class="sec" id="pfdiag" title="Wpisz przekątną ostatniego obszaru (SW → NE)">Przekątna obszaru</button></div><div class="bar" style="margin-top:18px"><button type="button" class="sec" id="pfgo">Profil A→B</button></div></div>
 <p id="elvst" class="hint" role="status"></p>
 </section>
@@ -1467,14 +1467,23 @@ async function readShapefiles(files) { // .zip lub zestaw .shp/.dbf/.prj/.cpg
   out.forEach(L => { const c = L.feats.find(f => f.geometry)?.geometry; const pt = c && parts(c)[0]?.pts[0]; if (pt && (Math.abs(pt[0]) > 180 || Math.abs(pt[1]) > 90)) throw new Error(L.name + ': współrzędne nie są w stopniach (brak pliku .prj?). Dodaj .prj albo wyeksportuj warstwę w WGS84.'); });
   return out;
 }
-const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
-async function overpass(q, ms) { // główny serwer Overpass, a przy przeciążeniu lub braku odpowiedzi serwery lustrzane
-  let last;
-  for (const u of OVERPASS) {
-    try { const r = await fetch(u, { method: 'POST', body: 'data=' + encodeURIComponent(q), signal: AbortSignal.timeout(ms) }); if (r.ok) return r; last = new Error('Overpass HTTP ' + r.status + ' (' + new URL(u).host + ')'); if (![429, 500, 502, 503, 504].includes(r.status)) throw last; }
-    catch (e) { last = e.name === 'TimeoutError' ? new Error('brak odpowiedzi serwera ' + new URL(u).host + ' w ' + ms / 1000 + ' s') : e; if (!/brak odpowiedzi|HTTP (429|50\d)|fetch/i.test(last.message)) throw last; }
+// tylko serwery z danymi całego świata (regionalne, np. overpass.openstreetmap.fr, zwracają poza swoim krajem pusty wynik)
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+let ovBest = 0; // ostatnio działający serwer idzie na początek
+async function overpass(q, ms) { // serwery po kolei; serwer w awarii bywa, że zwraca 200 z komunikatem HTML/XML zamiast JSON – wtedy następny
+  const order = [...OVERPASS.slice(ovBest), ...OVERPASS.slice(0, ovBest)], errs = [];
+  for (let round = 0; round < 2; round++) {
+    if (round) await pause(8000); // drugie podejście po krótkiej przerwie
+    for (const u of order) { const host = new URL(u).host;
+      try { const r = await fetch(u, { method: 'POST', body: 'data=' + encodeURIComponent(q), signal: AbortSignal.timeout(ms) });
+        if (!r.ok) { errs.push(host + ': HTTP ' + r.status); if (![429, 500, 502, 503, 504].includes(r.status)) throw new Error('Overpass HTTP ' + r.status + ' (' + host + ')'); continue; }
+        const t = await r.text(); try { JSON.parse(t); } catch { const m = /Error<\/strong>:\s*([^<]{0,120})/.exec(t); errs.push(host + ': ' + (m ? m[1].trim() : 'odpowiedź nie jest JSON')); continue; }
+        ovBest = OVERPASS.indexOf(u); return new Response(t, { status: 200, headers: { 'Content-Type': 'application/json' } }); }
+      catch (e) { if (/^Overpass HTTP/.test(e.message)) throw e; errs.push(host + ': ' + (e.name === 'TimeoutError' ? 'brak odpowiedzi w ' + ms / 1000 + ' s' : e.message)); }
+    }
   }
-  throw new Error('serwery Overpass (OSM) nie odpowiadają: ' + (last?.message || '') + '; spróbuj za kilka minut');
+  console.warn('Overpass – wszystkie serwery zawiodły:\n' + errs.join('\n'));
+  throw new Error('serwery OpenStreetMap (Overpass) są chwilowo niedostępne – to awaria po ich stronie; spróbuj ponownie za kilka–kilkanaście minut');
 }
 async function fetchOSM(bb) { // Overpass API: drogi, wody, lasy, użytki, budynki jako linie i poligony
   const [w, s, e, n] = bb; if ((e - w) * (n - s) > 0.02) throw new Error('Obszar zbyt duży dla Overpass (maks. ok. 0,14° × 0,14°). Zawęź współrzędne.');
@@ -2423,7 +2432,7 @@ function pdfForecast(doc, P) {
   txt('Modele przez Open-Meteo.com (CC BY 4.0). ' + IMGW_ATTR + '. Oficjalne ostrzeżenia meteorologiczne: IMGW-PIB (meteo.imgw.pl).', 8, G);
 }
 $('#fcgo').onclick = fcRun;
-// ---------- Wysokości terenu: GUGiK NMT (Polska, LiDAR 1 m) lub Copernicus DEM GLO-90 (Open-Meteo) ----------
+// ---------- Wysokości terenu: GUGiK NMT (Polska, LiDAR 1 m), poza Polską EU-DEM/SRTM (Terrain Tiles), awaryjnie Copernicus (Open-Meteo) ----------
 LIC['GUGiK NMT'] = 'dane PZGiK udostępniane nieodpłatnie; źródło: Główny Urząd Geodezji i Kartografii (Numeryczny Model Terenu, siatka 1 m, z lotniczego skanowania laserowego)';
 LIC['Copernicus DEM (Open-Meteo)'] = 'Copernicus DEM GLO-90 (© ESA, program Copernicus) przez Open-Meteo.com (CC BY 4.0)';
 const ELV_PL = [49.0, 14.1, 54.9, 24.2]; // przybliżony prostokąt Polski (usługa GUGiK działa tylko w granicach kraju)
@@ -2438,7 +2447,16 @@ function to1992(lat, lon) { // EPSG:2180 (PUWG 1992): odwzorowanie poprzeczne Me
   const Nn = k0 * (M + N * t * (A * A / 2 + (5 - T + 9 * C + 4 * C * C) * A ** 4 / 24 + (61 - 58 * T + T * T + 600 * C - 330 * ep2) * A ** 6 / 720));
   return { X: Nn - 5300000, Y: E + 500000 }; // X = północ, Y = wschód (konwencja geodezyjna)
 }
-const inPL = (lat, lon) => lat >= ELV_PL[0] && lat <= ELV_PL[2] && lon >= ELV_PL[1] && lon <= ELV_PL[3];
+// uproszczona granica Polski poprowadzona nieco do wewnątrz (jak w OCOKA): prostokąt obejmował też część Niemiec, Czech, Ukrainy i Litwy,
+// a GUGiK zwraca tam błędne wysokości
+const PL_BORDER = [[54.42,14.25],[54.55,16.0],[54.78,17.5],[54.83,18.3],[54.62,18.8],[54.4,19.0],[54.36,19.7],[54.34,21.0],[54.3,22.5],[54.3,22.75],
+  [54.0,23.45],[53.6,23.85],[53.1,23.85],[52.7,23.85],[52.25,23.12],[51.95,23.6],[51.55,23.6],[51.2,23.95],[50.85,24.05],[50.45,23.9],[50.25,23.5],
+  [49.95,22.95],[49.6,22.65],[49.15,22.8],[49.05,22.6],[49.2,22.0],[49.4,21.2],[49.38,20.4],[49.24,20.1],[49.22,19.85],[49.42,19.55],[49.55,19.0],[49.65,18.8],
+  [49.9,18.55],[50.03,18.1],[50.2,17.75],[50.32,17.2],[50.4,16.95],[50.22,16.75],[50.5,16.3],[50.65,16.05],[50.75,15.3],[50.95,15.05],[51.05,14.85],
+  [51.4,14.98],[51.75,14.7],[52.05,14.75],[52.4,14.6],[52.8,14.2],[53.2,14.45],[53.75,14.3],[53.9,14.25]];
+const inPL = (lat, lon) => { if (lat < ELV_PL[0] || lat > ELV_PL[2] || lon < ELV_PL[1] || lon > ELV_PL[3]) return false; let c = false;
+  for (let i = 0, j = PL_BORDER.length - 1; i < PL_BORDER.length; j = i++) { const [yi, xi] = PL_BORDER[i], [yj, xj] = PL_BORDER[j];
+    if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) c = !c; } return c; };
 const pause = ms => new Promise(r => setTimeout(r, ms));
 async function hGUGiK(pts, prog) { // GetHByPointList: „x y” (x = północ) w EPSG:2180, do 300 punktów na zapytanie
   const out = [];
@@ -2465,16 +2483,44 @@ async function hCopernicus(pts) {
   }
   return out;
 }
+// Kafle wysokości Terrarium (AWS Terrain Tiles; w Europie EU-DEM ~30 m, poza nią SRTM): kilka obrazków PNG na cały obszar, bez limitu zapytań na minutę.
+// h = R·256 + G + B/256 − 32768
+const TER = 'EU-DEM/SRTM (Terrain Tiles)';
+LIC[TER] = 'AWS Terrain Tiles (Mapzen/Tilezen): EU-DEM (© Copernicus, EEA), SRTM (NASA), ETOPO1 (NOAA) – dane otwarte z wymaganym podaniem źródła';
+const terCache = new Map();
+function terTile(z, x, y) { const k = z + '/' + x + '/' + y; if (!terCache.has(k)) terCache.set(k, (async () => {
+  for (let t = 0; t < 2; t++) { try { const r = await fetch('https://s3.amazonaws.com/elevation-tiles-prod/terrarium/' + k + '.png', { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const bmp = await createImageBitmap(await r.blob()), c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0); return g.getImageData(0, 0, 256, 256).data; }
+  catch (e) { console.warn('Terrain Tiles', k, e.message); } } terCache.delete(k); return null; })()); return terCache.get(k); }
+const terXY = (lat, lon, z) => { const n = 2 ** z, s = Math.sin(lat * rad); return [(lon + 180) / 360 * n * 256, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n * 256]; };
+async function hTerrain(pts) {
+  if (!pts.length) return [];
+  let z = 12, px, tiles;
+  for (; z >= 6; z--) { px = pts.map(p => terXY(p.lat, p.lon, z)); const xs = px.map(p => p[0]), ys = px.map(p => p[1]);
+    const t = [Math.floor((Math.min(...xs) - 1) / 256), Math.floor((Math.max(...xs) + 1) / 256), Math.floor((Math.min(...ys) - 1) / 256), Math.floor((Math.max(...ys) + 1) / 256)];
+    tiles = []; for (let x = t[0]; x <= t[1]; x++) for (let y = t[2]; y <= t[3]; y++) tiles.push([x, y]); if (tiles.length <= 48) break; }
+  const T = new Map(); await Promise.all(tiles.map(async ([x, y]) => T.set(x + '/' + y, await terTile(z, x, y))));
+  if ([...T.values()].every(v => !v)) throw new Error('Terrain Tiles: brak odpowiedzi serwera');
+  const pix = (X, Y) => { const tx = Math.floor(X / 256), ty = Math.floor(Y / 256), d = T.get(tx + '/' + ty); if (!d) return null; const k = ((Y - ty * 256) * 256 + (X - tx * 256)) * 4; return d[k] * 256 + d[k + 1] + d[k + 2] / 256 - 32768; };
+  return px.map(([fx, fy]) => { fx -= .5; fy -= .5; const X = Math.floor(fx), Y = Math.floor(fy), a = fx - X, b = fy - Y, v = [pix(X, Y), pix(X + 1, Y), pix(X, Y + 1), pix(X + 1, Y + 1)];
+    if (v.some(q => q == null)) return null; const h = v[0] * (1 - a) * (1 - b) + v[1] * a * (1 - b) + v[2] * (1 - a) * b + v[3] * a * b; return h > -100 ? Math.round(h * 10) / 10 : null; });
+}
+// model poza Polską: kafle Terrain Tiles, a gdy nie odpowiadają – Copernicus przez Open-Meteo (limit ok. 600 punktów na minutę)
+async function hGlobal(pts) {
+  try { return { h: await hTerrain(pts), src: TER }; }
+  catch (e) { return { h: await hCopernicus(pts), src: 'Copernicus DEM (Open-Meteo)', fb: 'Terrain Tiles niedostępne (' + e.message + ')' }; }
+}
 async function heights(pts, mode, prog) { // zwraca { h, src, note }
   if (mode !== 'cop' && pts.every(p => inPL(p.lat, p.lon))) {
     try { const h = await hGUGiK(pts, prog), miss = h.map((v, i) => v == null ? i : -1).filter(i => i >= 0); let note = '';
-      if (miss.length) { const c = await hCopernicus(miss.map(i => pts[i])); miss.forEach((i, k) => { h[i] = c[k]; }); note = miss.length + ' pkt bez danych GUGiK uzupełniono z Copernicus.'; }
+      if (miss.length) { const c = await hGlobal(miss.map(i => pts[i])); miss.forEach((i, k) => { h[i] = c.h[k]; }); note = miss.length + ' pkt bez danych GUGiK uzupełniono z ' + c.src + '.'; }
       return { h, src: 'GUGiK NMT', note, missIdx: miss };
-    } catch (e) { const h = await hCopernicus(pts); return { h, src: 'Copernicus DEM (Open-Meteo)', note: 'GUGiK niedostępny (' + (e.name === 'TimeoutError' ? 'brak odpowiedzi w 30 s' : e.message) + '); użyto Copernicus GLO-90.' }; }
+    } catch (e) { const g = await hGlobal(pts); return { h: g.h, src: g.src, note: 'GUGiK niedostępny (' + (e.name === 'TimeoutError' ? 'brak odpowiedzi w 30 s' : e.message) + '); użyto ' + g.src + '.' + (g.fb ? ' ' + g.fb + '.' : '') }; }
   }
-  return { h: await hCopernicus(pts), src: 'Copernicus DEM (Open-Meteo)', note: mode === 'cop' ? 'Wybrano Copernicus.' : 'Obszar wykracza poza Polskę: użyto Copernicus GLO-90.' };
+  const g = await hGlobal(pts);
+  return { h: g.h, src: g.src, note: (mode === 'cop' ? 'Wybrano model europejski/światowy.' : 'Obszar wykracza poza Polskę: użyto ' + g.src + '.') + (g.fb ? ' ' + g.fb + '.' : '') };
 }
-const SRC_DESC = { 'GUGiK NMT': 'GUGiK NMT: państwowy model terenu z lotniczego skanowania laserowego (siatka 1 m), wysokości normalne (PL-KRON86-NH lub PL-EVRF2007-NH, różnica rzędu kilkunastu cm); dokładność w terenie otwartym rzędu dziesiątych części metra', 'Copernicus DEM (Open-Meteo)': 'Copernicus DEM GLO-90: model satelitarny (siatka ok. 90 m), wysokości nad geoidą EGM2008; dokładność rzędu kilku metrów; to model powierzchni, więc w lesie i zabudowie wysokości mogą być zawyżone' };
+const SRC_DESC = { 'GUGiK NMT': 'GUGiK NMT: państwowy model terenu z lotniczego skanowania laserowego (siatka 1 m), wysokości normalne (PL-KRON86-NH lub PL-EVRF2007-NH, różnica rzędu kilkunastu cm); dokładność w terenie otwartym rzędu dziesiątych części metra', [TER]: 'EU-DEM/SRTM (AWS Terrain Tiles): w Europie model EU-DEM (siatka ok. 30 m, łączy SRTM i ASTER), poza nią SRTM; wysokości nad geoidą; dokładność rzędu kilku metrów; to model powierzchni, więc w lesie i zabudowie wysokości mogą być zawyżone', 'Copernicus DEM (Open-Meteo)': 'Copernicus DEM GLO-90: model satelitarny (siatka ok. 90 m), wysokości nad geoidą EGM2008; dokładność rzędu kilku metrów; to model powierzchni, więc w lesie i zabudowie wysokości mogą być zawyżone' };
 function elvGrid(bb, n) { const [w, s, e, nn] = bb, P = []; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) P.push({ r, c, lat: nn - (nn - s) * r / (n - 1), lon: w + (e - w) * c / (n - 1) }); return P; }
 function elvStats(A, n) {
   const G = A.grid, H = G.map(g => g.h), ok = H.filter(Number.isFinite).sort((a, b) => a - b), at = (r, c) => G[r * n + c].h;
@@ -2507,7 +2553,7 @@ async function elvRun() {
       grid.forEach((g, i) => { g.h = r.h[i]; const q = to1992(g.lat, g.lon); g.X = q.X; g.Y = q.Y; });
       const A = { name: a.name, bb: a.bb, n, src: r.src, note: r.note, grid }; elvStats(A, n);
       if (r.src === 'GUGiK NMT') { // kontrola krzyżowa z niezależnym modelem satelitarnym w 9 punktach
-        try { const idx = [0, Math.floor((n - 1) / 2), n - 1].flatMap(rr => [0, Math.floor((n - 1) / 2), n - 1].map(cc => rr * n + cc)), c = await hCopernicus(idx.map(i => grid[i]));
+        try { const idx = [0, Math.floor((n - 1) / 2), n - 1].flatMap(rr => [0, Math.floor((n - 1) / 2), n - 1].map(cc => rr * n + cc)), cg = await hGlobal(idx.map(i => grid[i])), c = cg.h; A.checkSrc = cg.src;
           const d = idx.map((i, k) => Number.isFinite(c[k]) && Number.isFinite(grid[i].h) ? c[k] - grid[i].h : null).filter(Number.isFinite);
           A.check = d.length ? { n: d.length, meanDiff: d.reduce((x, y) => x + y, 0) / d.length, maxAbs: Math.max(...d.map(Math.abs)) } : null; } catch { A.check = null; }
       }
@@ -2559,7 +2605,7 @@ function profChart(P, Wd = 900, Hd = 260) {
   return c;
 }
 const elvText = A => { const s = A.stats; return 'Wysokość terenu: ' + n1(s.min) + '–' + n1(s.max) + ' m n.p.m. (deniwelacja ' + n1(s.relief) + ' m); średnia ' + n1(s.mean) + ' m, mediana ' + n1(s.median) + ' m, odchylenie ' + n1(s.sd) + ' m; 80% obszaru między ' + n1(s.p10) + ' a ' + n1(s.p90) + ' m. Nachylenie: średnie ' + n1(s.slopeMean) + '°, maks. ' + n1(s.slopeMax) + '° (uśrednione na odcinkach ' + Math.round(Math.min(s.dx, s.dy)) + '–' + Math.round(Math.max(s.dx, s.dy)) + ' m; lokalnie stoki mogą być bardziej strome). Najwyżej: ' + n1(s.maxPt?.h) + ' m (' + s.maxPt?.lat.toFixed(5) + ', ' + s.maxPt?.lon.toFixed(5) + (s.maxPt?.mgrs ? '; MGRS ' + s.maxPt.mgrs : '') + '); najniżej: ' + n1(s.minPt?.h) + ' m (' + s.minPt?.lat.toFixed(5) + ', ' + s.minPt?.lon.toFixed(5) + (s.minPt?.mgrs ? '; MGRS ' + s.minPt.mgrs : '') + ').'; };
-const checkText = A => A.check ? 'Kontrola: niezależny model Copernicus różni się w ' + A.check.n + ' punktach średnio o ' + (A.check.meanDiff > 0 ? '+' : '') + n1(A.check.meanDiff) + ' m (maks. ' + n1(A.check.maxAbs) + ' m). ' + (A.check.maxAbs > 30 ? 'Duża różnica: sprawdź obszar na mapie.' : 'Różnice kilku metrów są normalne (Copernicus obejmuje las i zabudowę, siatka 90 m).') : '';
+const checkText = A => A.check ? 'Kontrola: niezależny model ' + (A.checkSrc || 'satelitarny') + ' różni się w ' + A.check.n + ' punktach średnio o ' + (A.check.meanDiff > 0 ? '+' : '') + n1(A.check.meanDiff) + ' m (maks. ' + n1(A.check.maxAbs) + ' m). ' + (A.check.maxAbs > 30 ? 'Duża różnica: sprawdź obszar na mapie.' : 'Różnice kilku metrów są normalne (model satelitarny obejmuje las i zabudowę).') : '';
 const profText = P => 'Profil A (' + P.a.map(v => v.toFixed(5)).join(', ') + ') → B (' + P.b.map(v => v.toFixed(5)).join(', ') + '): długość ' + (P.km < 2 ? Math.round(P.km * 1000) + ' m' : P.km.toFixed(2) + ' km') + ', azymut ' + Math.round(P.az) + '°, wysokość ' + n1(P.min) + '–' + n1(P.max) + ' m, suma podejść ' + Math.round(P.up) + ' m, suma zejść ' + Math.round(P.dn) + ' m, największe nachylenie odcinka ' + n1(P.gmax) + '% (co ' + Math.round(P.step) + ' m). Źródło: ' + P.src + '.' + (P.note ? ' ' + P.note : '');
 function elvShow() {
   const out = $('#elvout'); out.replaceChildren(); if (!ELV) return;
@@ -2567,7 +2613,7 @@ function elvShow() {
   (ELV.areas || []).forEach(A => {
     sec.append(el('h3', { style: 'margin:16px 0 4px', text: A.name }), el('p', { style: 'margin:4px 0', text: elvText(A) }),
       el('p', { class: 'hint', text: 'Źródło: ' + SRC_DESC[A.src] + '. Siatka ' + A.n + '×' + A.n + ' punktów (co ok. ' + Math.round(A.stats.dx) + ' × ' + Math.round(A.stats.dy) + ' m).' + (A.note ? ' ' + A.note : '') + ' ' + checkText(A) }));
-    if (A.src !== 'GUGiK NMT') sec.append(el('div', { class: 'warn', text: 'Dane z modelu satelitarnego Copernicus (90 m): dokładność rzędu kilku metrów. Dla Polski dokładniejszy jest NMT GUGiK.' }));
+    if (A.src !== 'GUGiK NMT') sec.append(el('div', { class: 'warn', text: 'Dane z modelu satelitarnego (' + A.src + '): dokładność rzędu kilku metrów; las i zabudowa mogą zawyżać wysokości. Dla Polski dokładniejszy jest NMT GUGiK.' }));
     const cv = elvMap(A); cv.style.cssText = 'max-width:100%;height:auto;border:1px solid var(--line)'; sec.append(cv);
     sec.append(el('div', { class: 'tbl' }, el('table', {}, el('tr', {}, [el('th', { text: 'Klasa nachylenia' }), el('th', { text: '% obszaru' }), el('th', { text: 'Ekspozycja stoków' }), el('th', { text: '% obszaru' }), el('th', { text: 'Przedział wysokości' }), el('th', { text: '% obszaru' })]),
       Array.from({ length: 9 }, (_, i) => el('tr', {}, el('td', { text: A.slopeCls[i]?.name || '' }), el('td', { text: A.slopeCls[i] ? A.slopeCls[i].pct.toFixed(1) : '' }), el('td', { text: A.aspCls[i]?.name || '' }), el('td', { text: A.aspCls[i] ? A.aspCls[i].pct.toFixed(1) : '' }), el('td', { text: A.hist[i] ? Math.round(A.hist[i].lo) + '–' + Math.round(A.hist[i].hi) + ' m' : '' }), el('td', { text: A.hist[i] ? A.hist[i].pct.toFixed(1) : '' }))))));
@@ -2580,8 +2626,8 @@ function elvShow() {
   sec.append(el('p', { class: 'hint', text: 'CSV i GeoJSON zawierają każdy punkt: WGS84, PUWG 1992 (EPSG:2180), wysokość, nachylenie, ekspozycję i źródło, do dalszych analiz (np. interpolacja w QGIS).' }));
   out.append(sec);
 }
-function elvRows() { const R = []; (ELV?.areas || []).forEach(A => A.grid.forEach(g => R.push({ typ: 'siatka', obszar: A.name, wiersz: g.r, kolumna: g.c, lat: +g.lat.toFixed(6), lon: +g.lon.toFixed(6), x1992: +g.X.toFixed(2), y1992: +g.Y.toFixed(2), h_m: g.h == null ? null : +g.h.toFixed(2), nachylenie_deg: g.slope == null ? null : +g.slope.toFixed(1), ekspozycja_deg: g.asp == null ? null : Math.round(g.asp), zrodlo: A.src })));
-  if (ELV?.prof) ELV.prof.pts.forEach((p, i) => { const q = to1992(p.lat, p.lon); R.push({ typ: 'profil', obszar: 'profil A-B', wiersz: i, kolumna: Math.round(p.d), lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6), x1992: +q.X.toFixed(2), y1992: +q.Y.toFixed(2), h_m: p.h == null ? null : +p.h.toFixed(2), nachylenie_deg: null, ekspozycja_deg: null, zrodlo: ELV.prof.src }); });
+function elvRows() { const R = []; (ELV?.areas || []).forEach(A => A.grid.forEach(g => R.push({ typ: 'siatka', obszar: A.name, wiersz: g.r, kolumna: g.c, lat: +g.lat.toFixed(6), lon: +g.lon.toFixed(6), x1992: inPL(g.lat, g.lon) ? +g.X.toFixed(2) : null, y1992: inPL(g.lat, g.lon) ? +g.Y.toFixed(2) : null, h_m: g.h == null ? null : +g.h.toFixed(2), nachylenie_deg: g.slope == null ? null : +g.slope.toFixed(1), ekspozycja_deg: g.asp == null ? null : Math.round(g.asp), zrodlo: A.src })));
+  if (ELV?.prof) ELV.prof.pts.forEach((p, i) => { const q = to1992(p.lat, p.lon); R.push({ typ: 'profil', obszar: 'profil A-B', wiersz: i, kolumna: Math.round(p.d), lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6), x1992: inPL(p.lat, p.lon) ? +q.X.toFixed(2) : null, y1992: inPL(p.lat, p.lon) ? +q.Y.toFixed(2) : null, h_m: p.h == null ? null : +p.h.toFixed(2), nachylenie_deg: null, ekspozycja_deg: null, zrodlo: ELV.prof.src }); });
   return R; }
 function elvCSV() { const R = elvRows(); if (!R.length) return; const K = Object.keys(R[0]), q = v => v == null ? '' : typeof v === 'number' ? String(v).replace('.', ',') : /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
   dlBlob(new Blob(['﻿' + [K.join(';'), ...R.map(r => K.map(k => q(r[k])).join(';'))].join('\r\n')], { type: 'text/csv;charset=utf-8' }), 'geolens-wysokosci.csv'); }
@@ -2900,6 +2946,13 @@ function gmSync() { if (GM) GM.sync(); }
   $('#gmPick').onclick = () => setMode('pick'); $('#gmBox').onclick = () => setMode(mode === 'box' ? 'pick' : 'box');
   $('#gmView').onclick = () => { const b = map.getBounds(); put([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]); sync(); st('Zasięg widoku wpisany w „Obszary zainteresowania”: nadaj nazwę i kliknij „Dodaj obszar”.'); };
   $('#gmFit').onclick = fit;
+  $('#gmOcoka').onclick = () => { // pozycja: pola Szerokość/Długość, a bez nich GPS lub GeoTIFF materiału 1
+    let la = parseFloat($('#lat').value), lo = parseFloat($('#lon').value); const s = slots[0];
+    if (!Number.isFinite(la) || !Number.isFinite(lo)) { if (Number.isFinite(s?.exif?.latitude)) { la = s.exif.latitude; lo = s.exif.longitude; } else if (s?.geo?.lat != null) { la = s.geo.lat; lo = s.geo.lon; } }
+    if (!Number.isFinite(la) || !Number.isFinite(lo)) return st('Najpierw wskaż pozycję: kliknij na mapie albo wczytaj zdjęcie z GPS.');
+    const r = Math.min(15, Math.max(0.5, parseFloat($('#aoikm').value) || 3)), q = new URLSearchParams({ lat: la.toFixed(6), lon: lo.toFixed(6), r: String(r) });
+    const nm = $('#vplace').value.trim(); if (nm) q.set('name', nm.slice(0, 60));
+    window.open('../ocoka/?' + q, '_blank', 'noopener'); st('Otwarto OCOKA: obiekt ' + toMGRS(la, lo, 5) + ', promień ' + r + ' km.'); };
   ['lat', 'lon', 'aoiw', 'aois', 'aoie', 'aoin'].forEach(id => $('#' + id).addEventListener('input', sync));
   ['aoifromlink', 'aoifromtif', 'aoifrompos', 'aoiadd'].forEach(id => $('#' + id).addEventListener('click', () => setTimeout(sync, 50)));
   GM = { map, sync }; sync(); if (lay.getLayers().length) fit();

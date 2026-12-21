@@ -1040,6 +1040,13 @@ $('convIn').oninput=()=>{ const o=$('convOut'); try{ const p=parseAny($('convIn'
  }catch(e){ o.innerHTML='<div class="qa">Nie rozpoznano formatu</div>'; } };
 
 initMap();
+// ---------- Obiekt przekazany w adresie (np. z GeoLens): ?lat=..&lon=..&r=..&name=.. ----------
+addEventListener('load',()=>{ const q=new URLSearchParams(location.search), lat=parseFloat(q.get('lat')), lon=parseFloat(q.get('lon'));
+  if(!isFinite(lat)||!isFinite(lon)||Math.abs(lat)>85||Math.abs(lon)>180) return;
+  const r=parseFloat(q.get('r')); if(isFinite(r)) $('radius').value=Math.min(15,Math.max(.5,r));
+  if(q.get('name')) $('objName').value=q.get('name').slice(0,60);
+  setObj(lat,lon); msg('objMsg',$('objMsg').textContent+' Pozycja przekazana z GeoLens.','ok');
+  history.replaceState(null,'',location.pathname); });
 // ---------- Statusy kandydatów (asystent, nie automat) ----------
 const ST_LBL={auto:'auto',accepted:'✓ OK',rejected:'✕ odrzuć'};
 function stSel(i,mod){ return `<select class="st" data-mod="${mod}" data-i="${i}">`+Object.entries(ST_LBL).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')+'</select>'; }
