@@ -124,7 +124,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
 <aside id="side">
   <div class="side-head">
     <a class="back" href="../"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Radlab tools</a>
-    <div class="title-row"><h1>OCOKA</h1><span class="ver">v2.6</span></div>
+    <div class="title-row"><h1>OCOKA</h1><span class="ver">v2.6.1</span></div>
     <p class="lead">Analiza terenu wokół obiektu. Dane zostają w przeglądarce.</p>
     <nav class="steps">
       <button data-step="1" class="act"><span class="n">1</span>Obiekt</button>
@@ -165,6 +165,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
 
   <!-- KROK 2 -->
   <section class="step" data-step="2">
+    <div class="note" id="osmNote" style="display:none;margin:0 0 12px">Serwery OSM są chwilowo niedostępne (awaria po ich stronie). Analizy C, O i A nie pobiorą teraz danych. K i Obserwacja działają, bo korzystają z NMT GUGiK. <button class="ghost" id="osmRetry" style="padding:2px 6px">Sprawdź ponownie</button></div>
     <div class="tabs">
       <div class="tab" data-mod="V" title="Observation &amp; Fields of Fire"><b>O</b><span>Obserwacja</span></div>
       <div class="tab act" data-mod="C" title="Cover &amp; Concealment"><b>C</b><span>Ukrycie</span></div>
@@ -382,20 +383,45 @@ function dbTxt(lat,lon){ const r=distBrg(lat,lon); if(r.d===null) return '–';
 const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 // ---------- Źródła danych ----------
-const OVERPASS = ['https://overpass.kumi.systems/api/interpreter','https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter'];
-async function overpass(q, onTry){
-  let last;
-  for(const url of OVERPASS){
-    onTry && onTry(url);
-    const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),70000);
-    try{
-      const r=await fetch(url,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl.signal});
-      if(!r.ok) throw new Error('HTTP '+r.status);
-      return await r.json();
-    }catch(e){ last=e; } finally{ clearTimeout(to); }
-  }
-  throw new Error('Overpass niedostępny ('+(last&&last.message)+')');
+// tylko serwery z danymi całego świata (regionalne, np. overpass.openstreetmap.fr, zwracają dla Polski pusty wynik)
+const OVERPASS = ['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+// jedno zapytanie do jednego serwera; serwer w awarii zwraca HTML/XML zamiast JSON
+async function ovTry(url,q,ms){
+  const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),ms);
+  try{
+    const r=await fetch(url,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl.signal});
+    if(r.status===429) throw new Error('limit zapytań (429)');
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const t=await r.text();
+    try{ return JSON.parse(t); }catch(e){ const m=/Error<\/strong>:\s*([^<]{0,160})/.exec(t); throw new Error(m?'błąd serwera: '+m[1].trim():'odpowiedź nie jest JSON'); }
+  }catch(e){ if(e.name==='AbortError') throw new Error(`brak odpowiedzi w ${ms/1000} s`); throw e; }
+  finally{ clearTimeout(to); }
 }
+let ovBest=0; // ostatnio działający serwer idzie na początek
+const OSM_DOWN='Serwery OSM (Overpass) są chwilowo niedostępne – to awaria po ich stronie, nie w OCOKA. Spróbuj ponownie za kilka–kilkanaście minut. Moduły K i Obserwacja działają bez OSM.';
+async function overpass(q, onTry){
+  const order=[...OVERPASS.slice(ovBest),...OVERPASS.slice(0,ovBest)], errs=[];
+  for(let round=0;round<2;round++){
+    if(round) for(let s=10;s>0;s--){ onTry&&onTry(`Serwery OSM nie odpowiadają – ponawiam za ${s} s…`); await new Promise(r=>setTimeout(r,1000)); }
+    for(const url of order){
+      onTry&&onTry(url);
+      try{ const d=await ovTry(url,q,60000); ovBest=OVERPASS.indexOf(url); osmStatus(true); return d; }
+      catch(e){ errs.push(new URL(url).host+': '+e.message); }
+    }
+  }
+  console.warn('Overpass – wszystkie serwery zawiodły:\n'+errs.join('\n')); osmStatus(false);
+  throw new Error(OSM_DOWN);
+}
+// komunikat postępu: adres serwera albo gotowy tekst (odliczanie ponowienia)
+const ovMsg=(id,what='Pobieranie danych OSM')=>u=>msg(id,/^https?:/.test(u)?`${what}: ${new URL(u).host} …`:u);
+// szybkie sprawdzenie, czy jakikolwiek serwer działa (bez ponawiania)
+let osmChecked=0;
+async function osmCheck(force){
+  if(!force&&Date.now()-osmChecked<120000) return; osmChecked=Date.now();
+  const q='[out:json][timeout:5];node(52.2297,21.0122,52.2307,21.0132);out ids 1;';
+  try{ await Promise.any(OVERPASS.map(u=>ovTry(u,q,20000))); osmStatus(true); }catch(e){ osmStatus(false); }
+}
+function osmStatus(ok){ const n=document.getElementById('osmNote'); if(n) n.style.display=ok?'none':''; }
 async function nmtHeights(pts){ // pts: [{lat,lon}] -> [h|null]
   const out=[];
   for(let i=0;i<pts.length;i+=150){
@@ -839,10 +865,12 @@ function setObj(lat,lon){
   $('objMgrs').value=toMgrs(lat,lon);
   drawObj(); map.fitBounds(L.latLng(lat,lon).toBounds(S.radius*2200));
   $('runC').disabled=false; $('runO').disabled=false; $('runA').disabled=false; $('runK').disabled=false; $('runV').disabled=false; msg('objMsg',`Obiekt ustawiony. Rejon analizy: promień ${S.radius} km.`,'ok');
+  osmCheck();
   refreshPts();
 }
 $('setObj').onclick=()=>{ try{ const p=parseAny($('objMgrs').value); if(!p) throw 0; setObj(p.lat,p.lon); }catch(e){ msg('objMsg','Nie rozpoznano współrzędnych. Przykład: 34U AB 12345 67890','err'); } };
 $('pickObj').onclick=()=>setMode(mode==='obj'?null:'obj');
+$('osmRetry').onclick=async()=>{ const b=$('osmRetry'); b.textContent='Sprawdzam…'; await osmCheck(true); b.textContent='Sprawdź ponownie'; };
 $('addPt').onclick=()=>setMode(mode==='pt'?null:'pt');
 function setMode(m){ mode=m; $('pickObj').classList.toggle('on',m==='obj'); $('addPt').classList.toggle('on',m==='pt'); }
 function onMapClick(e){
@@ -859,7 +887,7 @@ $('runC').onclick=async()=>{
     const q=`[out:json][timeout:60];(
       nwr["landuse"~"^(forest|orchard|vineyard|residential|industrial|commercial|retail|garages|farmyard)$"](${b});
       nwr["natural"~"^(wood|scrub)$"](${b}););out geom;`;
-    const data=await overpass(q,u=>msg('cMsg','Pobieranie danych OSM: '+new URL(u).host+' …'));
+    const data=await overpass(q,ovMsg('cMsg'));
     msg('cMsg','Liczenie powierzchni i sektorów…');
     await new Promise(r=>setTimeout(r,20));
     const R=analyzeC(data,S.obj,S.radius);
@@ -972,7 +1000,7 @@ $('runO').onclick=async()=>{
       way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|motorway_link|trunk_link|primary_link)$"](${b});
       way["railway"="rail"](${b}); way["power"="line"](${b});
       node["railway"~"^(level_crossing|crossing)$"](${b}););out geom;`;
-    const data=await overpass(q,u=>msg('oMsg','Pobieranie danych OSM: '+new URL(u).host+' …'));
+    const data=await overpass(q,ovMsg('oMsg'));
     msg('oMsg','Klasyfikacja przeszkód, mostów i wiaduktów…'); await new Promise(r=>setTimeout(r,20));
     const R=analyzeO(data,S.obj,S.radius,+$('mlc').value||40);
     R.items.forEach(i=>{ i.mgrs=toMgrs(i.lat,i.lon); i.db=dbTxt(i.lat,i.lon); });
@@ -1309,7 +1337,7 @@ $('runA').onclick=async()=>{
       way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|track)(_link)?$"](${b});
       node["railway"~"^(level_crossing|crossing)$"](${b}););out geom;
       node["place"~"^(city|town|village)$"](${p});out;`;
-    const data=await overpass(q,u=>msg('aMsg','Pobieranie sieci dróg OSM: '+new URL(u).host+' …'));
+    const data=await overpass(q,ovMsg('aMsg','Pobieranie sieci dróg OSM'));
     msg('aMsg','Wyznaczanie tras i choke pointów…'); await new Promise(r=>setTimeout(r,20));
     const wood=S.C&&S.C.U&&S.C.U.woodland||null;
     const R=analyzeA(data,S.obj,S.radius,{mlc:+$('mlc').value||40,tracks:$('aTracks').checked,maxRoutes:+$('aMax').value||6,wood});
