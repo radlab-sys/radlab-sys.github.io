@@ -124,7 +124,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
 <aside id="side">
   <div class="side-head">
     <a class="back" href="../"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Radlab tools</a>
-    <div class="title-row"><h1>OCOKA</h1><span class="ver">v2.5</span></div>
+    <div class="title-row"><h1>OCOKA</h1><span class="ver">v2.6</span></div>
     <p class="lead">Analiza terenu wokół obiektu. Dane zostają w przeglądarce.</p>
     <nav class="steps">
       <button data-step="1" class="act"><span class="n">1</span>Obiekt</button>
@@ -166,11 +166,42 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
   <!-- KROK 2 -->
   <section class="step" data-step="2">
     <div class="tabs">
-      <div class="tab dis" title="Observation – wkrótce"><b>O</b><span>Obserwacja</span></div>
+      <div class="tab" data-mod="V" title="Observation &amp; Fields of Fire"><b>O</b><span>Obserwacja</span></div>
       <div class="tab act" data-mod="C" title="Cover &amp; Concealment"><b>C</b><span>Ukrycie</span></div>
       <div class="tab" data-mod="O" title="Obstacles"><b>O</b><span>Przeszkody</span></div>
       <div class="tab" data-mod="K" title="Key Terrain"><b>K</b><span>Kluczowy</span></div>
       <div class="tab" data-mod="A" title="Avenues of Approach"><b>A</b><span>Podejścia</span></div>
+    </div>
+
+    <div class="pan" id="panV" style="display:none">
+      <h2>Observation &amp; Fields of Fire</h2>
+      <p class="sub">Widoczność z obiektu, wzniesień z analizy K i własnych OP (krok 3) na podstawie NMT GUGiK. Las i zabudowa z analizy C zasłaniają widok. Wynik: pokrycie obserwacją i martwe pola.</p>
+      <div class="row" style="margin-top:4px">
+        <div><label for="vHObs">Wys. obserwatora [m]</label><input id="vHObs" type="number" value="2" min="0" max="50" step="0.5"></div>
+        <div><label for="vHTgt">Wys. celu [m]</label><input id="vHTgt" type="number" value="2" min="0" max="20" step="0.5"></div>
+      </div>
+      <div class="btns"><button class="pri big" id="runV" disabled>Uruchom analizę obserwacji</button></div>
+      <div class="msg" id="vMsg"></div>
+      <div id="vOut" style="display:none">
+        <div class="stat">
+          <div><b id="vObjP">–</b><span>z OBJ %</span></div>
+          <div><b id="vAnyP">–</b><span>łącznie %</span></div>
+          <div><b id="vDeadP">–</b><span>martwe %</span></div>
+          <div><b id="vMaxR">–</b><span>zasięg km</span></div>
+        </div>
+        <table id="vSect"></table>
+        <h3>Punkty obserwacji</h3>
+        <table id="vTab"></table>
+        <h3>Martwe pola</h3>
+        <table id="vDead"></table>
+        <h3>Dodaj punkt obserwacji</h3>
+        <div class="row" style="margin-top:6px"><select id="addKindV"></select><input id="addNameV" placeholder="nazwa (opcjonalnie)"></div>
+        <div class="btns"><button id="addV">+ Wskaż na mapie</button><button id="finishV" class="pri" style="display:none">Zakończ rysowanie</button></div>
+        <h3>Wnioski (EN, do edycji)</h3>
+        <textarea id="vText"></textarea>
+        <div class="btns"><button class="pri" id="pptV">Slajd O – Observation (PPTX)</button></div>
+        <div class="tools"><button class="ghost" id="copyVText">Kopiuj wnioski</button><button class="ghost" id="copyV">Kopiuj tabelę</button><button class="ghost" id="mapV">Kopiuj mapę</button><button class="ghost" id="regenV">Generuj ponownie</button></div>
+      </div>
     </div>
 
     <div class="pan" id="panC">
@@ -280,7 +311,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
   <section class="step" data-step="4">
     <h2>Eksport</h2>
     <p class="sub">Wszystkie analizy na slajdach albo zapis projektu na dysk.</p>
-    <div class="btns"><button class="pri big" id="pptAll">Slajdy C + O + K + A (PPTX)</button></div>
+    <div class="btns"><button class="pri big" id="pptAll">Slajdy OCOKA – wszystkie moduły (PPTX)</button></div>
     <h3>Mapa na slajdzie</h3>
     <div class="opts">
       <label><input type="checkbox" id="autoFrame" checked> automatyczny kadr</label>
@@ -757,7 +788,7 @@ function aText(R, ctx){
 }
 
 // ---------- Stan i mapa ----------
-const S = {obj:null, radius:3, C:null, O:null, K:null, A:null, points:[]};
+const S = {obj:null, radius:3, V:null, C:null, O:null, K:null, A:null, points:[]};
 let map, layers={}, mode=null;
 
 function initMap(){
@@ -766,9 +797,9 @@ function initMap(){
   const topo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,crossOrigin:'anonymous',attribution:'© OpenTopoMap, © OSM'});
   const orto = L.tileLayer.wms('https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/StandardResolution',{layers:'Raster',format:'image/jpeg',maxZoom:20,attribution:'© GUGiK'});
   const relief = L.tileLayer.wms('https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/GRID1/WMS/ShadedRelief',{layers:'Raster',format:'image/png',transparent:true,opacity:.55,maxZoom:20,attribution:'© GUGiK'});
-  layers.grid = L.layerGroup(); layers.obj=L.layerGroup().addTo(map); layers.rings=L.layerGroup().addTo(map); layers.ao=L.layerGroup().addTo(map); layers.c=L.layerGroup().addTo(map); layers.o=L.layerGroup().addTo(map); layers.a=L.layerGroup().addTo(map); layers.k=L.layerGroup().addTo(map); layers.pts=L.layerGroup().addTo(map);
+  layers.grid = L.layerGroup(); layers.obj=L.layerGroup().addTo(map); layers.rings=L.layerGroup().addTo(map); layers.ao=L.layerGroup().addTo(map); layers.v=L.layerGroup().addTo(map); layers.c=L.layerGroup().addTo(map); layers.o=L.layerGroup().addTo(map); layers.a=L.layerGroup().addTo(map); layers.k=L.layerGroup().addTo(map); layers.pts=L.layerGroup().addTo(map);
   L.control.layers({'OSM':osm,'OpenTopoMap':topo,'Ortofotomapa (GUGiK)':orto},
-                   {'Cieniowanie NMT (GUGiK)':relief,'Siatka MGRS 1 km':layers.grid,'Obiekt':layers.obj,'Granica rejonu':layers.ao,'Pierścienie co 1 km':layers.rings,'Analiza C':layers.c,'Analiza O':layers.o,'Analiza K':layers.k,'Analiza A':layers.a,'Punkty':layers.pts},{collapsed:true}).addTo(map);
+                   {'Cieniowanie NMT (GUGiK)':relief,'Siatka MGRS 1 km':layers.grid,'Obiekt':layers.obj,'Granica rejonu':layers.ao,'Pierścienie co 1 km':layers.rings,'Obserwacja (O)':layers.v,'Analiza C':layers.c,'Analiza O':layers.o,'Analiza K':layers.k,'Analiza A':layers.a,'Punkty':layers.pts},{collapsed:true}).addTo(map);
   L.control.scale({imperial:false}).addTo(map);
   map.getContainer().classList.add('mute');
   const mc=L.control({position:'topright'}); mc.onAdd=()=>{const b=L.DomUtil.create('button'); b.textContent='Podkład: przygaszony'; b.style.cssText='font-size:12px;padding:6px 10px';
@@ -807,7 +838,7 @@ function setObj(lat,lon){
   S.obj={lat,lon,name:$('objName').value.trim()}; S.radius=Math.min(15,Math.max(.5,parseFloat($('radius').value)||3));
   $('objMgrs').value=toMgrs(lat,lon);
   drawObj(); map.fitBounds(L.latLng(lat,lon).toBounds(S.radius*2200));
-  $('runC').disabled=false; $('runO').disabled=false; $('runA').disabled=false; $('runK').disabled=false; msg('objMsg',`Obiekt ustawiony. Rejon analizy: promień ${S.radius} km.`,'ok');
+  $('runC').disabled=false; $('runO').disabled=false; $('runA').disabled=false; $('runK').disabled=false; $('runV').disabled=false; msg('objMsg',`Obiekt ustawiony. Rejon analizy: promień ${S.radius} km.`,'ok');
   refreshPts();
 }
 $('setObj').onclick=()=>{ try{ const p=parseAny($('objMgrs').value); if(!p) throw 0; setObj(p.lat,p.lon); }catch(e){ msg('objMsg','Nie rozpoznano współrzędnych. Przykład: 34U AB 12345 67890','err'); } };
@@ -866,8 +897,8 @@ async function copyTable(rows){
 $('copyC').onclick=()=>copyTable([['No','Feature','Area [ha]','MGRS','Elevation [m]','From OBJ'],...S.C.list.filter(p=>p.status!=='rejected').map(p=>[p.code,C_KINDS[p.cls]+(p.name?' '+p.name:''),p.ha.toFixed(0),p.mgrs,p.h!=null?p.h.toFixed(0):'',p.db])]);
 $('copyPt').onclick=()=>copyTable([['No','Type','Name','MGRS','Elevation [m]','From OBJ'],...S.points.map((p,i)=>[i+1,p.type,p.name,toMgrs(p.lat,p.lon),p.h!=null?p.h.toFixed(0):'',dbTxt(p.lat,p.lon)])]);
 $('copyCText').onclick=()=>navigator.clipboard.writeText($('cText').value);
-$('enemyDir').onchange=()=>{ if(S.A&&!dirty.A) $('aText').value=aText(S.A,{objName:S.obj.name,enemyDir:$('enemyDir').value}); if(S.C&&!dirty.C) $('cText').value=cText(S.C,{objName:S.obj.name,enemyDir:$('enemyDir').value}); if(S.K&&!dirty.K) $('kText').value=kText(S.K,{objName:S.obj.name,...ctx()}); };
-$('task').onchange=()=>{ if(S.K&&!dirty.K) $('kText').value=kText(S.K,{objName:S.obj.name,...ctx()}); };
+$('enemyDir').onchange=()=>{ if(S.A&&!dirty.A) $('aText').value=aText(S.A,{objName:S.obj.name,enemyDir:$('enemyDir').value}); if(S.C&&!dirty.C) $('cText').value=cText(S.C,{objName:S.obj.name,enemyDir:$('enemyDir').value}); if(S.K&&!dirty.K) $('kText').value=kText(S.K,{objName:S.obj.name,...ctx()}); if(S.V&&!dirty.V) $('vText').value=vText(S.V,{objName:S.obj.name,...ctx()}); };
+$('task').onchange=()=>{ if(S.K&&!dirty.K) $('kText').value=kText(S.K,{objName:S.obj.name,...ctx()}); if(S.V&&!dirty.V) $('vText').value=vText(S.V,{objName:S.obj.name,...ctx()}); };
 
 function download(name,obj){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(obj,null,1)],{type:'application/json'})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); }
 function ctx(){ return {enemyDir:$('enemyDir').value,task:$('task').value,mlc:+$('mlc').value}; }
@@ -877,6 +908,7 @@ $('saveProj').onclick=()=>{ if(!S.obj) return; download(`ocoka_${(S.obj.name||'p
    O: S.O ? {...S.O,text:$('oText').value,dirty:dirty.O} : null,
    A: S.A ? {...S.A,text:$('aText').value,dirty:dirty.A} : null,
    K: S.K ? {...S.K,text:$('kText').value,dirty:dirty.K} : null,
+   V: S.V ? {...S.V,dead:undefined,text:$('vText').value,dirty:dirty.V} : null,
    slide:Object.fromEntries(['autoFrame','optAO','optRings','optGrid','optLegend','optScale'].map(id=>[id,$(id).checked]))}); };
 $('loadProj').onclick=()=>$('fileIn').click();
 $('fileIn').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; try{
@@ -890,6 +922,7 @@ $('fileIn').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; try{
   if(P.O){ if(P.version>=2&&P.O.items&&P.O.items[0]&&P.O.items[0].geoms!==undefined||P.version>=2){ const {text,dirty:dO,...o}=P.O; S.O=o; dirty.O=!!dO; $('oText').value=text||''; renderO(); msg('oMsg','Projekt wczytany razem z decyzjami analityka.','ok'); }
            else msg('oMsg','Projekt z wersji 1 – uruchom analizę O ponownie.','ok'); }
   if(P.K){ const {text,dirty:dK,...k}=P.K; S.K=k; dirty.K=!!dK; $('kText').value=text||''; renderK(); msg('kMsg','Projekt wczytany razem z decyzjami analityka.','ok'); }
+  if(P.V){ const {text,dirty:dV,...v}=P.V; S.V=v; dirty.V=!!dV; $('vText').value=text||''; renderV(); msg('vMsg','Projekt wczytany razem z decyzjami analityka.','ok'); }
  }catch(err){ msg('objMsg','Błąd wczytywania: '+err.message,'err'); } e.target.value=''; };
 $('expGeo').onclick=()=>{ if(!S.obj) return;
   const F=[]; const P=(lat,lon,props)=>F.push({type:'Feature',geometry:{type:'Point',coordinates:[lon,lat]},properties:{mgrs:toMgrs(lat,lon),...props}});
@@ -899,6 +932,8 @@ $('expGeo').onclick=()=>{ if(!S.obj) return;
   if(S.O) S.O.items.filter(i=>i.status!=='rejected').forEach(i=>P(i.lat,i.lon,{module:'O',type:i.kind,code:i.code,name:i.name,detail:i.detail,maxweight:i.maxweight??null,source:'OSM',confidence:i.status==='accepted'?'A':'B',status:i.status}));
   if(S.A) S.A.items.filter(i=>i.status!=='rejected').forEach(i=>F.push({...(i.geoms[0].type==='Feature'?i.geoms[0]:{type:'Feature',geometry:i.geoms[0]}),properties:{module:'A',type:i.kind,code:i.code,name:i.name,mgrs:i.mgrs,color:i.color||null,source:i.src==='analyst'?'analyst':'OSM',confidence:i.status==='accepted'?'A':'B',status:i.status}}));
   if(S.K) S.K.items.filter(i=>i.status!=='rejected').forEach(i=>P(i.lat,i.lon,{module:'K',type:i.kind,code:i.code,name:i.name,detail:i.detail,why:i.why||'',elev:i.h??null,source:i.src==='analyst'?'analyst':'NMT/OSM',confidence:i.status==='accepted'?'A':'B',status:i.status}));
+  if(S.V){ S.V.items.filter(i=>i.status!=='rejected').forEach(i=>P(i.lat,i.lon,{module:'O-obs',type:'observation post',code:i.code,name:i.name,visible_pct:+i.pct.toFixed(1),elev:i.h??null,source:i.src==='analyst'?'analyst':'NMT',status:i.status}));
+    (S.V.dead||[]).forEach(d=>P(d.lat,d.lon,{module:'O-obs',type:'dead ground',code:d.code,area_ha:+d.ha.toFixed(1),nearest_km:+d.nearKm.toFixed(2),source:'NMT',confidence:'B'})); }
   download(`ocoka_${(S.obj.name||'export').replace(/\W+/g,'_')}.geojson`,{type:'FeatureCollection',properties:{generator:'OCOKA v2.5',context:ctx(),radius_km:S.radius},features:F}); };
 
 // ---------- Przelicznik ----------
@@ -916,8 +951,8 @@ function bindSt(tab,list,onChange){
     s.closest('tr').style.opacity=it.status==='rejected'?.4:1;
     s.onchange=()=>{ it.status=s.value; onChange(); }; });
 }
-const dirty={C:false,O:false,K:false,A:false};
-['cText','oText','kText','aText'].forEach(id=>document.addEventListener('input',e=>{ if(e.target.id===id) dirty[id[0].toUpperCase()]=true; }));
+const dirty={V:false,C:false,O:false,K:false,A:false};
+['vText','cText','oText','kText','aText'].forEach(id=>document.addEventListener('input',e=>{ if(e.target.id===id) dirty[id[0].toUpperCase()]=true; }));
 
 // ---------- Zakładki modułów ----------
 document.querySelectorAll('.tab[data-mod]').forEach(t=>t.onclick=()=>{
@@ -977,6 +1012,8 @@ function legSym(g,k,x,y,w){
   else if(k==='power'){ ln('#fff',5.5); ln('#ef6c00',2.5,[9,5]); }
   else if(k==='rail'){ ln('#111',4); ln('#fff',2,[7,7]); }
   else if(k==='motorway'){ ln('#fff',7); ln('#d32f2f',4); }
+  else if(VLEG[k]){ if(k==='vobs'){ g.fillStyle=VLEG[k][0]; g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.arc(x+w/2,y,7,0,7); g.fill(); g.stroke(); }
+    else { g.globalAlpha=Math.min(1,VLEG[k][1]*2.2); rect(VLEG[k][0]); g.globalAlpha=1; g.strokeStyle=VLEG[k][0]; g.lineWidth=1; g.strokeRect(x+.5,y-7.5,w-1,15); } }
   else if(KCOL[k]){ const cx=x+w/2; g.strokeStyle='#fff'; g.lineWidth=6; g.beginPath(); g.arc(cx,y,9,0,7); g.stroke();
     g.strokeStyle=KCOL[k]; g.lineWidth=3; g.setLineDash([5,3]); g.beginPath(); g.arc(cx,y,9,0,7); g.stroke(); g.setLineDash([]); g.fillStyle=KCOL[k];
     if(k==='khill'){ g.beginPath(); g.moveTo(cx,y-5); g.lineTo(cx+5,y+4); g.lineTo(cx-5,y+4); g.closePath(); g.fill(); } else { g.beginPath(); g.arc(cx,y,3.5,0,7); g.fill(); } }
@@ -984,7 +1021,7 @@ function legSym(g,k,x,y,w){
 }
 const CAT_COL={woodland:'#1b5e20',orchard:'#827717',scrub:'#558b2f',builtup:'#616161',river:'#1565c0',water:'#1565c0',wetland:'#00897b',bridge:'#d500f9',viaduct:'#607d8b',unknown:'#ff8f00',power:'#ef6c00',rail:'#212121',motorway:'#d32f2f'};
 async function captureMap(mod){
-  const hide=['c','o','k','a'].filter(k=>k!==mod.toLowerCase()).map(k=>layers[k]).filter(l=>map.hasLayer(l));
+  const hide=['v','c','o','k','a'].filter(k=>k!==mod.toLowerCase()).map(k=>layers[k]).filter(l=>map.hasLayer(l));
   const optL=[[layers.ao,'optAO'],[layers.rings,'optRings'],[layers.grid,'optGrid']], before=optL.map(([l])=>map.hasLayer(l));
   optL.forEach(([l,id])=>{ if($(id).checked) map.addLayer(l); else map.removeLayer(l); });
   hide.forEach(l=>map.removeLayer(l)); if(!map.hasLayer(layers[mod.toLowerCase()])) map.addLayer(layers[mod.toLowerCase()]);
@@ -1034,8 +1071,9 @@ async function captureMap(mod){
     if($('optLegend').checked){
     const legK = mod==='C' ? ['woodland','orchard','scrub','builtup'].filter(k=>S.C&&S.C.pct[k]>=0.5)
                            : ['river','water','wetland','bridge','viaduct','unknown','ford','power','rail','motorway','obstacle'].filter(k=>S.O&&S.O.items.some(i=>i.kind===k&&i.status!=='rejected'));
-    const LEGT={...O_LEG,...K_KINDS,woodland:'Woodland',orchard:'Orchard',scrub:'Scrub',builtup:'Built-up area'};
+    const LEGT={...O_LEG,...K_KINDS,...Object.fromEntries(Object.entries(VLEG).map(([k,v])=>[k,v[2]])),woodland:'Woodland',orchard:'Orchard',scrub:'Scrub',builtup:'Built-up area'};
     let rows=['obj',...legK];
+    if(mod==='V'&&S.V) rows=['obj','vobs','vvis0',...(S.V.items.filter(i=>i.status!=='rejected').length>1?['vvis1']:[]),...((S.V.dead||[]).length?['vdead']:[])];
     if(mod==='K'&&S.K) rows=['obj',...Object.keys(K_KINDS).filter(k=>S.K.items.some(i=>i.kind===k&&i.status!=='rejected'))];
     if(mod==='A'&&S.A){ const act=S.A.items.filter(i=>i.status!=='rejected'); rows=['obj',...act.filter(i=>i.kind==='route').map(i=>'route|'+i.color+'|'+i.code+' – '+i.name),...(S.A.hasCommon?['common']:[]),...(act.some(i=>i.kind==='choke')?['choke']:[])]; }
     const lw=230, lh=24, lx=12, ly=H-44-26-rows.length*lh;
@@ -1070,9 +1108,9 @@ $('mapC').onclick=()=>copyMap('C'); $('mapO').onclick=()=>copyMap('O');
 // ---------- Slajdy PPTX ----------
 const C_LEG={woodland:['43A047','Woodland'],orchard:['C0CA33','Orchard'],scrub:['9CCC65','Scrub'],builtup:['9E9E9E','Built-up area']};
 async function addSlide(pptx,mod){
-  const isC=mod==='C', R={C:S.C,O:S.O,K:S.K,A:S.A}[mod]; if(!R) return false;
+  const isC=mod==='C', R={V:S.V,C:S.C,O:S.O,K:S.K,A:S.A}[mod]; if(!R) return false;
   const m=await captureMap(mod), s=pptx.addSlide(); s.background={color:'FFFFFF'};
-  const obj=S.obj, title={C:'C – COVER & CONCEALMENT',O:'O – OBSTACLES',K:'K – KEY TERRAIN',A:'A – AVENUES OF APPROACH'}[mod];
+  const obj=S.obj, title={V:'O – OBSERVATION & FIELDS OF FIRE',C:'C – COVER & CONCEALMENT',O:'O – OBSTACLES',K:'K – KEY TERRAIN',A:'A – AVENUES OF APPROACH'}[mod];
   s.addShape(pptx.ShapeType.rect,{x:0,y:0,w:13.33,h:0.08,fill:{color:'3D6BFF'},line:{color:'3D6BFF'}});
   s.addText(title,{x:0.4,y:0.2,w:9,h:0.5,fontSize:24,bold:true,color:'0A1030',fontFace:'Calibri'});
   s.addText(`${obj.name||'OBJ'} · ${toMgrs(obj.lat,obj.lon)} · AO radius ${S.radius} km`,{x:0.4,y:0.68,w:9,h:0.3,fontSize:11,color:'5A6480',fontFace:'Calibri'});
@@ -1081,10 +1119,11 @@ async function addSlide(pptx,mod){
   // tabela
   const rows = isC ? R.list.filter(p=>p.status!=='rejected').map(p=>[p.code,(C_KINDS[p.cls]+(p.name?' '+p.name:'')),p.ha.toFixed(0)+' ha',p.mgrs,p.db])
                    : mod==='A' ? R.items.filter(i=>i.status!=='rejected').slice(0,14).map(i=>[i.code,i.name,i.kind==='route'?(i.towards?'towards '+i.towards:'')+(i.len?` ${i.len.toFixed(1)} km`:''):(i.onRoutes||[]).join('/'),i.mgrs,i.db])
+                   : mod==='V' ? [...R.items.filter(i=>i.status!=='rejected').map(i=>[i.code,i.name,`${i.pct.toFixed(0)}% visible, range ${i.maxR.toFixed(1)} km`,i.mgrs,i.db]),...(R.dead||[]).map(d=>[d.code,'Dead ground',`${d.ha.toFixed(0)} ha, from ${d.nearKm.toFixed(1)} km`,d.mgrs,d.db])].slice(0,13)
                    : mod==='K' ? R.items.filter(i=>i.status!=='rejected').slice(0,12).map(i=>[i.code,K_KINDS[i.kind]+(i.name?' '+i.name:''),(i.h!=null?i.h.toFixed(0)+' m; ':'')+(i.why||i.detail||''),i.mgrs,i.db])
                    : R.items.filter(i=>i.status!=='rejected').slice(0,12).map(i=>[i.code,`${i.type} ${i.name}`.trim(),i.detail,i.mgrs,i.db]);
-  const hdr=(isC?['No','Feature','Area','MGRS','From OBJ']:mod==='A'?['No','Name','Route / towards','MGRS','From OBJ']:mod==='K'?['No','Key terrain','Why it matters','MGRS','From OBJ']:['No','Type','Details','MGRS','From OBJ']).map(t=>({text:t,options:{bold:true,color:'FFFFFF',fill:{color:'0A1030'}}}));
-  const CW={C:[0.4,1.1,0.6,1.45,1.4],O:[0.4,1.15,1.25,1.2,0.95],K:[0.45,1.15,1.45,1.1,0.8],A:[0.4,1.2,1.2,1.2,0.95]}[mod];
+  const hdr=(isC?['No','Feature','Area','MGRS','From OBJ']:mod==='A'?['No','Name','Route / towards','MGRS','From OBJ']:mod==='K'?['No','Key terrain','Why it matters','MGRS','From OBJ']:mod==='V'?['No','Post / area','Observation','MGRS','From OBJ']:['No','Type','Details','MGRS','From OBJ']).map(t=>({text:t,options:{bold:true,color:'FFFFFF',fill:{color:'0A1030'}}}));
+  const CW={V:[0.45,1.15,1.35,1.2,0.8],C:[0.4,1.1,0.6,1.45,1.4],O:[0.4,1.15,1.25,1.2,0.95],K:[0.45,1.15,1.45,1.1,0.8],A:[0.4,1.2,1.2,1.2,0.95]}[mod];
   s.addTable([hdr,...rows.map(r=>r.map(String))],{x:8.05,y:1.1,w:4.95,fontSize:7.2,fontFace:'Calibri',color:'111111',border:{type:'solid',pt:0.5,color:'B8BFD6'},
     colW:CW, autoPage:false, rowH:0.2});
   // wnioski
@@ -1104,7 +1143,7 @@ async function exportSlides(mods){
   if(!n){ alert('Najpierw uruchom analizę.'); return; }
   await pptx.writeFile({fileName:`ocoka_${(S.obj.name||'slides').replace(/\W+/g,'_')}_${mods.join('')}.pptx`});
 }
-$('pptC').onclick=()=>exportSlides(['C']); $('pptO').onclick=()=>exportSlides(['O']); $('pptAll').onclick=()=>exportSlides(['C','O','K','A']); $('pptA').onclick=()=>exportSlides(['A']);
+$('pptC').onclick=()=>exportSlides(['C']); $('pptO').onclick=()=>exportSlides(['O']); $('pptAll').onclick=()=>exportSlides(['V','C','O','K','A']); $('pptA').onclick=()=>exportSlides(['A']);
 
 // ---------- Edycja szkicu przez analityka ----------
 const C_KINDS={woodland:'Woodland',orchard:'Orchard',scrub:'Scrub',builtup:'Built-up area'};
@@ -1206,7 +1245,7 @@ function renderO(){
 // ---------- Dodawanie obiektów przez analityka ----------
 let drawSt=null;
 function startDraw(mod){
-  const R={C:S.C,O:S.O,K:S.K,A:S.A}[mod]; if(!R){ msg(mod.toLowerCase()+'Msg','Najpierw uruchom analizę '+mod+'.','err'); return; }
+  const R={V:S.V,C:S.C,O:S.O,K:S.K,A:S.A}[mod]; if(!R){ msg(mod.toLowerCase()+'Msg','Najpierw uruchom analizę '+mod+'.','err'); return; }
   const kind=$('addKind'+mod).value, gt=GEOM_OF[kind];
   drawSt={mod,kind,gt,pts:[],tmp:L.layerGroup().addTo(map)}; setMode('draw'); map.doubleClickZoom.disable();
   $('finish'+mod).style.display=(gt==='line'||gt==='area')?'':'none';
@@ -1237,6 +1276,9 @@ function finishDraw(){
     const used=S.A.items.filter(i=>i.kind==='route').map(i=>i.color), col=ROUTE_COLS.find(c=>!used.includes(c))||ROUTE_COLS[0];
     S.A.items.push({...base,kind:d.kind,kind0:d.kind,name:name||(isR?'Route '+card(brg):'Choke point'),dir:isR?card(brg):undefined,color:isR?col:undefined,len:isR?turf.length(geom):undefined,
       detail:isR?`${turf.length(geom).toFixed(1)} km, drawn by analyst`:'marked by analyst',geoms:[geom]}); renderA();
+  } else if(d.mod==='V'){
+    const o=makeObserver(S.V,{name:name||'OP',lat:rp[1],lon:rp[0],src:'analyst'}); if(!o){ msg('vMsg','Punkt poza siatką wysokości – wskaż punkt w rejonie.','err'); return; }
+    S.V.items.push({...base,...o,status:'accepted'}); renderV();
   } else if(d.mod==='K'){
     const h=S.K.grid?gH(S.K.grid,rp[1],rp[0]):null;
     S.K.items.push({...base,kind:d.kind,kind0:d.kind,h,detail:(h!=null?h.toFixed(0)+' m, ':'')+'marked by analyst',why:'',geoms:[geom]}); renderK();
@@ -1462,6 +1504,172 @@ $('copyK').onclick=()=>copyTable([['No','Key terrain','Why it matters','Elevatio
 $('copyKText').onclick=()=>navigator.clipboard.writeText($('kText').value);
 $('mapK').onclick=()=>copyMap('K'); $('pptK').onclick=()=>exportSlides(['K']);
 fillKinds('addKindK',K_KINDS); $('addK').onclick=()=>startDraw('K'); $('finishK').onclick=finishDraw;
+
+// ---------- O – Observation & Fields of Fire (klucz wewnętrzny V) ----------
+const V_KINDS={vobs:'Observation post'};
+const VLEG={vobs:['#0f766e',1,'Observation post'],vvis0:['#16a34a',.3,'Visible from OBJ'],vvis1:['#2563eb',.22,'Visible from other posts only'],vdead:['#dc2626',.28,'Dead ground']};
+Object.assign(K_NAME,{vobs:'OP',vdead:'Dead ground'}); Object.assign(CAT_FILL,{vobs:'#ccfbf1',vdead:'#fee2e2'}); Object.assign(GEOM_OF,{vobs:'point'});
+
+function bil(G,fi,fj){ const i0=Math.floor(fi), j0=Math.floor(fj), a=fi-i0, b=fj-j0;
+  const v00=gAt(G,i0,j0), v10=gAt(G,i0+1,j0), v01=gAt(G,i0,j0+1), v11=gAt(G,i0+1,j0+1);
+  if(v00==null||v10==null||v01==null||v11==null) return gAt(G,Math.round(fi),Math.round(fj));
+  return v00*(1-a)*(1-b)+v10*a*(1-b)+v01*(1-a)*b+v11*a*b; }
+function cellOf(G,lat,lon){ const p=toPL(lat,lon), i=Math.round((p.x-G.x0)/G.step)+G.n, j=Math.round((p.y-G.y0)/G.step)+G.n;
+  return (i<0||j<0||i>=G.size||j>=G.size)?-1:i*G.size+j; }
+// maska roślinności i zabudowy z analizy C: wysokość przeszkody [m] i las (W)
+function vegMask(G,C){
+  const N=G.size*G.size, M=new Array(N).fill(0), W=new Array(N).fill(0); if(!C||!C.U) return {M,W,has:false};
+  const polys=[]; [['woodland',15],['builtup',8],['orchard',4],['scrub',2]].forEach(([k,hg])=>{ const u=C.U[k]; if(!u) return;
+    const cs=u.geometry.type==='Polygon'?[u.geometry.coordinates]:u.geometry.coordinates; cs.forEach(c=>{ const p=turf.polygon(c); polys.push({p,bb:turf.bbox(p),hg,k}); }); });
+  for(let i=0;i<G.size;i++) for(let j=0;j<G.size;j++){ const q=i*G.size+j; if(G.h[q]==null) continue; const ll=gLL(G,i,j), pt=turf.point([ll.lon,ll.lat]);
+    for(const o of polys){ if(ll.lon<o.bb[0]||ll.lon>o.bb[2]||ll.lat<o.bb[1]||ll.lat>o.bb[3]||o.hg<=M[q]) continue;
+      if(turf.booleanPointInPolygon(pt,o.p)){ M[q]=o.hg; if(o.k==='woodland') W[q]=1; } } }
+  return {M,W,has:polys.length>0};
+}
+// widoczność z komórki (oi,oj) na każdą komórkę rejonu; las widoczny jako korony drzew
+function viewshed(G,M,oi,oj,hObs,hTgt){
+  const N=G.size, out=new Array(N*N).fill('0'), g0=gAt(G,oi,oj); if(g0==null) return out.join('');
+  const h0=g0+hObs, st=G.step, oq=oi*N+oj, curv=d=>d*d*0.87/(2*6371000);
+  for(let i=0;i<N;i++) for(let j=0;j<N;j++){ if(!gIn(G,i,j)) continue; const q=i*N+j, ht=G.h[q]; if(ht==null) continue;
+    const di=i-oi, dj=j-oj, cells=Math.hypot(di,dj), dist=cells*st;
+    if(cells<1.01){ out[q]='1'; continue; }
+    const tang=(ht+M[q]+hTgt-curv(dist)-h0)/dist, n=Math.ceil(cells*2); let vis=true;
+    for(let s=1;s<n;s++){ const t=s/n, d=dist*t; if(d<st*0.75) continue; const fi=oi+di*t, fj=oj+dj*t, gz=bil(G,fi,fj); if(gz==null) continue;
+      const rq=Math.round(fi)*N+Math.round(fj), ob=(dist-d>st*0.7&&rq!==oq)?(M[rq]||0):0;
+      if((gz+ob-curv(d)-h0)/d>tang){ vis=false; break; } }
+    if(vis) out[q]='1'; }
+  return out.join('');
+}
+function makeObserver(R,o){
+  const G=R.grid, q=cellOf(G,o.lat,o.lon); if(q<0||G.h[q]==null) return null;
+  const vis=viewshed(G,R.M,Math.floor(q/G.size),q%G.size,R.hObs,R.hTgt);
+  let open=0, seen=0, maxR=0;
+  for(let i=0;i<G.size;i++) for(let j=0;j<G.size;j++){ const k=i*G.size+j; if(!gIn(G,i,j)||G.h[k]==null||R.W[k]) continue; open++;
+    if(vis[k]==='1'){ seen++; const ll=gLL(G,i,j); maxR=Math.max(maxR,turf.distance(turf.point([o.lon,o.lat]),turf.point([ll.lon,ll.lat]))); } }
+  return {kind:'vobs',kind0:'vobs',src:o.src||'auto',status:'auto',name:o.name,lat:o.lat,lon:o.lon,isObj:!!o.isObj,ref:o.ref||'',
+    h:G.h[q],wooded:!!R.W[q],vis,pct:open?seen/open*100:0,maxR,mgrs:toMgrs(o.lat,o.lon),db:dbTxt(o.lat,o.lon),geoms:[turf.point([o.lon,o.lat])]};
+}
+
+$('runV').onclick=async()=>{
+  if(!S.obj) return; const btn=$('runV'); btn.disabled=true;
+  try{
+    const c0=toPL(S.obj.lat,S.obj.lon); let G=S.K&&S.K.grid;
+    if(!G||G.rAO!==S.radius*1000||Math.abs(G.x0-c0.x)>1||Math.abs(G.y0-c0.y)>1)
+      G=await nmtGrid(S.obj,S.radius,(d,n)=>msg('vMsg',`Pobieranie wysokości z NMT GUGiK… ${Math.round(d/n*100)}%`));
+    if(G.h.filter(v=>v!=null).length<10) throw new Error('Brak danych wysokościowych NMT dla rejonu (serwis GUGiK nie odpowiedział).');
+    msg('vMsg','Maska lasu i zabudowy…'); await new Promise(r=>setTimeout(r,20));
+    const mk=vegMask(G,S.C);
+    const R={grid:G,M:mk.M,W:mk.W,veg:mk.has,hObs:Math.max(0,+$('vHObs').value||2),hTgt:Math.max(0,+$('vHTgt').value||2),radiusKm:S.radius,items:[],deadPos:{}};
+    const cand=[{name:'OBJ'+(S.obj.name?' '+S.obj.name:''),lat:S.obj.lat,lon:S.obj.lon,isObj:true}];
+    if(S.K) S.K.items.filter(i=>i.kind==='khill'&&i.status!=='rejected').forEach(i=>cand.push({name:`${i.code}${i.name?' '+i.name:' height'}`,lat:i.lat,lon:i.lon,ref:i.code}));
+    S.points.forEach((p,n)=>{ if(p.type==='Own OP') cand.push({name:p.name||`Own OP ${n+1}`,lat:p.lat,lon:p.lon,ref:'P'+(n+1)}); });
+    for(let k=0;k<cand.length;k++){ msg('vMsg',`Liczenie widoczności ${k+1}/${cand.length}…`); await new Promise(r=>setTimeout(r,10));
+      const o=makeObserver(R,cand[k]); if(o){ if(o.isObj) o.status='accepted'; R.items.push(o); } }
+    S.V=R; dirty.V=false; renderV();
+    const miss=[!S.C&&'C (las zasłania widok)',!S.K&&'K (wzniesienia jako OP)'].filter(Boolean);
+    msg('vMsg',`Gotowe. Punktów obserwacji: ${R.items.length}.`+(miss.length?` Uruchom też ${miss.join(', ')} i powtórz.`:'')+' Odrzuć zbędne punkty albo dodaj własne.','ok');
+  }catch(e){ console.error(e); msg('vMsg','Błąd: '+e.message,'err'); }
+  btn.disabled=false;
+};
+
+function gridPolys(G,test){
+  const N=G.size, s=G.step, polys=[];
+  for(let i=0;i<N;i++){ let j=0; while(j<N){ if(!test(i*N+j,i,j)){ j++; continue; } let j2=j; while(j2+1<N&&test(i*N+j2+1,i,j2+1)) j2++;
+    const x=G.x0+(i-G.n)*s, y1=G.y0+(j-G.n)*s-s/2, y2=G.y0+(j2-G.n)*s+s/2;
+    polys.push([[[x-s/2,y1],[x-s/2,y2],[x+s/2,y2],[x+s/2,y1]].map(([a,b])=>{ const p=fromPL(a,b); return [p.lat,p.lon]; })]); j=j2+1; } }
+  return polys;
+}
+function renderV(){
+  const R=S.V; layers.v.clearLayers(); layers.v._labels=[]; if(!R) return;
+  const G=R.grid, N=G.size; codes(R.items,{vobs:'V'},'kind');
+  const act=R.items.filter(i=>i.status!=='rejected'), ob=act.find(i=>i.isObj)||null;
+  const C=turf.point([S.obj.lon,S.obj.lat]);
+  const cls=new Array(N*N).fill(0); // 1 widać z OBJ, 2 tylko z innych, 3 martwe pole (otwarty teren), 0 las/poza
+  let open=0,nObj=0,nAny=0,nDead=0; const sec=DIRS.map(d=>({dir:d,open:0,obj:0,any:0}));
+  for(let i=0;i<N;i++) for(let j=0;j<N;j++){ const q=i*N+j; if(!gIn(G,i,j)||G.h[q]==null||R.W[q]) continue; open++;
+    const vo=ob&&ob.vis[q]==='1', va=vo||act.some(o=>o.vis[q]==='1');
+    const si=Math.round(((Math.atan2(j-G.n,i-G.n)*180/Math.PI)+360)%360/45)%8; sec[si].open++;
+    if(vo){ nObj++; sec[si].obj++; } if(va){ nAny++; sec[si].any++; }
+    cls[q]=vo?1:va?2:3; if(!va) nDead++; }
+  // martwe pola: spójne obszary otwartego terenu niewidoczne z żadnego punktu
+  const seen=new Uint8Array(N*N), comps=[];
+  for(let q0=0;q0<N*N;q0++){ if(cls[q0]!==3||seen[q0]) continue; const st=[q0], cs=[]; seen[q0]=1;
+    while(st.length){ const q=st.pop(); cs.push(q); const i=Math.floor(q/N), j=q%N;
+      for(let a=-1;a<=1;a++) for(let b=-1;b<=1;b++){ const ii=i+a, jj=j+b; if(ii<0||jj<0||ii>=N||jj>=N) continue; const qq=ii*N+jj; if(cls[qq]===3&&!seen[qq]){ seen[qq]=1; st.push(qq); } } }
+    comps.push(cs); }
+  const minCells=Math.max(4,Math.ceil(50000/(G.step*G.step)));
+  R.dead=comps.filter(c=>c.length>=minCells).sort((a,b)=>b.length-a.length).slice(0,5).map((cs,n)=>{
+    const ci=cs.reduce((s,q)=>s+Math.floor(q/N),0)/cs.length, cj=cs.reduce((s,q)=>s+q%N,0)/cs.length;
+    const rep=cs.reduce((b,q)=>{ const d=(Math.floor(q/N)-ci)**2+(q%N-cj)**2; return d<b[1]?[q,d]:b; },[cs[0],1e9])[0];
+    const near=cs.reduce((b,q)=>Math.min(b,Math.hypot(Math.floor(q/N)-G.n,q%N-G.n)),1e9)*G.step/1000;
+    const ll=gLL(G,Math.floor(rep/N),rep%N), code='VD'+(n+1);
+    return {code,kind:'vdead',name:'Dead ground',lat:ll.lat,lon:ll.lon,ha:cs.length*G.step*G.step/1e4,nearKm:near,
+      dir:card((turf.bearing(C,turf.point([ll.lon,ll.lat]))+360)%360),mgrs:toMgrs(ll.lat,ll.lon),db:dbTxt(ll.lat,ll.lon),lpos:R.deadPos&&R.deadPos[code]};
+  });
+  // widoczność elementów K i A z OBJ / z dowolnego punktu
+  const seenBy=(lat,lon)=>{ const q=cellOf(G,lat,lon); if(q<0) return {obj:false,any:false}; const nb=[q,q-1,q+1,q-N,q+N].filter(x=>x>=0&&x<N*N);
+    return {obj:!!ob&&nb.some(x=>ob.vis[x]==='1'), any:nb.some(x=>act.some(o=>o.vis[x]==='1'))}; };
+  R.cov={open,objPct:open?nObj/open*100:0,anyPct:open?nAny/open*100:0,deadPct:open?nDead/open*100:0,objMaxR:ob?ob.maxR:0,objH:ob?ob.h:null,
+    sectors:sec.map(s=>({dir:s.dir,obj:s.open?s.obj/s.open*100:0,any:s.open?s.any/s.open*100:0})),
+    K:S.K?S.K.items.filter(i=>i.status!=='rejected'&&i.kind!=='khill').map(i=>({code:i.code,...seenBy(i.lat,i.lon)})):null,
+    CP:S.A?S.A.items.filter(i=>i.status!=='rejected'&&i.kind==='choke').map(i=>({code:i.code,...seenBy(i.lat,i.lon)})):null};
+  // mapa
+  const draw=(t,k)=>{ const p=gridPolys(G,q=>cls[q]===t); if(p.length) L.polygon(p,{stroke:false,fillColor:VLEG[k][0],fillOpacity:VLEG[k][1],interactive:false}).addTo(layers.v); };
+  draw(2,'vvis1'); draw(1,'vvis0'); draw(3,'vdead');
+  act.forEach(i=>{ L.circleMarker([i.lat,i.lon],{radius:8,color:'#fff',weight:2.5,fillColor:VLEG.vobs[0],fillOpacity:1,interactive:false}).addTo(layers.v);
+    mapLabel(layers.v,i,labTxt(i.code,'vobs',i.name),'vobs',renderV).bindPopup(`<b>${i.code}</b> ${esc(i.name)}<br>${i.pct.toFixed(0)}% visible, range ${i.maxR.toFixed(1)} km<br>${i.mgrs}`); });
+  R.dead.forEach(d=>mapLabel(layers.v,d,`${d.code} – ${d.ha.toFixed(0)} ha`,'vdead',()=>{ R.deadPos=R.deadPos||{}; R.deadPos[d.code]=d.lpos; renderV(); }));
+  // panel
+  const f=v=>Math.round(v);
+  $('vObjP').textContent=ob?f(R.cov.objPct):'–'; $('vAnyP').textContent=f(R.cov.anyPct); $('vDeadP').textContent=f(R.cov.deadPct); $('vMaxR').textContent=ob?ob.maxR.toFixed(1):'–';
+  $('vSect').innerHTML='<tr><th>Sektor</th>'+R.cov.sectors.map(s=>`<th>${s.dir}</th>`).join('')+'</tr><tr><td>z OBJ</td>'+R.cov.sectors.map(s=>`<td>${f(s.obj)}%</td>`).join('')+'</tr><tr><td>łącznie</td>'+R.cov.sectors.map(s=>`<td>${f(s.any)}%</td>`).join('')+'</tr>';
+  $('vTab').innerHTML='<tr><th>No</th><th>Nazwa</th><th>Widać</th><th>MGRS</th><th>Wys.</th><th>Status</th></tr>'+
+    R.items.map((i,n)=>`<tr><td>${i.code}${i.src==='analyst'?'<br><span class="qa" title="dodane przez analityka">A</span>':''}</td><td>${nameIn(n,i.name)}${i.wooded?'<span class="qa">w lesie</span>':''}</td><td>${f(i.pct)}%<br><span class="mono">${i.maxR.toFixed(1)} km</span></td><td class="mono">${i.mgrs}</td><td>${f(i.h+R.hObs)} m</td><td>${stSel(n,'V')}</td></tr>`).join('');
+  bindEdit($('vTab'),R.items,'kind',renderV);
+  $('vDead').innerHTML=R.dead.length?'<tr><th>No</th><th>Pow.</th><th>Kierunek</th><th>Najbliżej OBJ</th><th>MGRS</th></tr>'+R.dead.map(d=>`<tr><td>${d.code}</td><td>${f(d.ha)} ha</td><td>${d.dir}</td><td>${d.nearKm.toFixed(1)} km</td><td class="mono">${d.mgrs}</td></tr>`).join(''):'<tr><td class="sub">Brak większych martwych pól.</td></tr>';
+  if(!dirty.V) $('vText').value=vText(R,{objName:S.obj.name,...ctx()});
+  $('vOut').style.display='';
+}
+
+function vText(R,ctx){
+  const o=ctx.objName||'the OBJ', cv=R.cov, t=ctx.task||'defend', act=R.items.filter(i=>i.status!=='rejected'), ob=act.find(i=>i.isObj), oth=act.filter(i=>!i.isObj), f=v=>Math.round(v), L=[];
+  const good=cv.sectors.filter(s=>s.obj>=60).map(s=>s.dir), poor0=cv.sectors.filter(s=>s.obj<25).map(s=>s.dir), dead=R.dead||[];
+  const allPoor=poor0.length===8, poor=allPoor?['in all directions']:poor0, opn=i=>`${i.code}${i.ref?' ('+i.ref+')':''}`;
+  L.push(`O – OBSERVATION & FIELDS OF FIRE (AO radius ${R.radiusKm} km around ${o})`);
+  if(ob) L.push(`• From ${o} (${f(ob.h)} m + ${R.hObs} m): ~${f(ob.pct)}% of open ground in AO visible`+(good.length?`; best ${good.join('/')}`:'')+(poor.length?`; poor ${poor.join('/')}`:'')+`; max observed range ${ob.maxR.toFixed(1)} km.`);
+  oth.forEach(i=>L.push(`• From ${i.code} ${i.name} (${i.mgrs}): ~${f(i.pct)}% visible, range ${i.maxR.toFixed(1)} km`+(i.wooded?' – in woodland':'')+'.'));
+  if(act.length>1) L.push(`• Combined (${act.length} posts): ~${f(cv.anyPct)}% of AO observed; dead ground ~${f(cv.deadPct)}%.`);
+  else L.push(`• Dead ground ~${f(cv.deadPct)}% of open ground in AO.`);
+  dead.forEach(d=>L.push(`• ${d.code} dead ground ${f(d.ha)} ha ${d.dir} of ${o}, from ${d.nearKm.toFixed(1)} km; ${d.mgrs}.`));
+  if(cv.K&&cv.K.length){ const v=cv.K.filter(x=>x.obj).map(x=>x.code), nv=cv.K.filter(x=>!x.any).map(x=>x.code);
+    if(v.length) L.push(`• Key terrain observed from ${o}: ${v.join(', ')}.`); if(nv.length) L.push(`• Key terrain not observed from any post: ${nv.join(', ')}.`); }
+  if(cv.CP&&cv.CP.length){ const nv=cv.CP.filter(x=>!x.any).map(x=>x.code); if(nv.length) L.push(`• Choke points not observed: ${nv.join(', ')}.`); }
+  L.push(''); L.push('CONCLUSIONS');
+  const d0=dead[0];
+  if(t==='attack'){
+    if(ob) L.push(`• Enemy on ${o} observes ~${f(ob.pct)}% of open ground`+(good.length?` – avoid sectors ${good.join('/')}`:'')+'.');
+    if(d0) L.push(`• Covered approach through dead ground ${dead.map(d=>d.code+' ('+d.dir+')').join(', ')} – ${d0.code} leads to within ${d0.nearKm.toFixed(1)} km of ${o}.`);
+  } else if(t==='recon'){
+    L.push(`• ${act.length>1?'OPs '+act.map(i=>i.code).join(', ')+' cover':'OBJ covers'} ~${f(cv.anyPct)}% of the AO.`);
+    const best=[...oth].sort((a,b)=>b.pct-a.pct)[0]; if(best&&ob&&best.pct>ob.pct) L.push(`• ${opn(best)} gives the widest view (~${f(best.pct)}%) – primary OP site.`);
+    if(dead.length) L.push(`• Dead ground ${dead.map(d=>d.code).join(', ')} requires patrols or UAV.`);
+  } else {
+    if(ob) L.push(allPoor?`• ${o} lies in low ground – fields of fire limited in all directions; observation depends on OPs on surrounding heights.`
+      :`• Fields of fire from ${o}`+(good.length?` best to ${good.join('/')}`:' limited')+(poor.length?`; ${poor.join('/')} masked by terrain or vegetation`:'')+'.');
+    if(d0) L.push(`• Dead ground ${d0.code} (${d0.dir}) allows concealed approach to within ${d0.nearKm.toFixed(1)} km of ${o} – cover with OP, patrols, UAV or obstacles.`);
+    const best=[...oth].sort((a,b)=>b.pct-a.pct)[0]; if(best) L.push(`• OP on ${opn(best)} gives the widest view (~${f(best.pct)}%); all posts together ~${f(cv.anyPct)}% of the AO.`);
+  }
+  if(ctx.enemyDir){ const s=cv.sectors.find(x=>x.dir===ctx.enemyDir); if(s) L.push(`• Enemy direction (${ctx.enemyDir}): ~${f(s.obj)}% observed from ${o}, ~${f(s.any)}% from all posts – ${s.any>=60?'adequate early warning':'insufficient early warning; add OP or UAV'}.`); }
+  const wd=act.filter(i=>i.wooded); if(wd.length) L.push(`• ${wd.map(i=>i.code).join(', ')} in woodland – real fields of view smaller; requires elevated post or clearing.`);
+  if(!R.veg) L.push(`• Vegetation not included (run C) – visibility is terrain-only and overestimated.`);
+  L.push(`• Data: GUGiK NMT (grid ${R.grid.step} m), line-of-sight model${R.veg?', woodland 15 m and built-up 8 m from OSM':''} – verify on the ground.`);
+  return L.join('\n');
+}
+$('regenV').onclick=()=>{ if(S.V){ dirty.V=false; $('vText').value=vText(S.V,{objName:S.obj.name,...ctx()}); } };
+$('copyV').onclick=()=>copyTable([['No','Post / area','Observation','MGRS','From OBJ'],...S.V.items.filter(i=>i.status!=='rejected').map(i=>[i.code,i.name,`${i.pct.toFixed(0)}% visible, range ${i.maxR.toFixed(1)} km`,i.mgrs,i.db]),...(S.V.dead||[]).map(d=>[d.code,'Dead ground',`${d.ha.toFixed(0)} ha, from ${d.nearKm.toFixed(1)} km`,d.mgrs,d.db])]);
+$('copyVText').onclick=()=>navigator.clipboard.writeText($('vText').value);
+$('mapV').onclick=()=>copyMap('V'); $('pptV').onclick=()=>exportSlides(['V']);
+fillKinds('addKindV',V_KINDS); $('addV').onclick=()=>startDraw('V'); $('finishV').onclick=finishDraw;
 
 </script>
 </body>
