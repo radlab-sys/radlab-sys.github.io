@@ -124,7 +124,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
 <aside id="side">
   <div class="side-head">
     <a class="back" href="../"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Radlab tools</a>
-    <div class="title-row"><h1>OCOKA</h1><span class="ver">v2.6.1</span></div>
+    <div class="title-row"><h1>OCOKA</h1><span class="ver">v2.7</span></div>
     <p class="lead">Analiza terenu wokół obiektu. Dane zostają w przeglądarce.</p>
     <nav class="steps">
       <button data-step="1" class="act"><span class="n">1</span>Obiekt</button>
@@ -165,7 +165,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
 
   <!-- KROK 2 -->
   <section class="step" data-step="2">
-    <div class="note" id="osmNote" style="display:none;margin:0 0 12px">Serwery OSM są chwilowo niedostępne (awaria po ich stronie). Analizy C, O i A nie pobiorą teraz danych. K i Obserwacja działają, bo korzystają z NMT GUGiK. <button class="ghost" id="osmRetry" style="padding:2px 6px">Sprawdź ponownie</button></div>
+    <div class="note" id="osmNote" style="display:none;margin:0 0 12px">Serwery OSM są chwilowo niedostępne (awaria po ich stronie). Analizy C, O i A nie pobiorą teraz danych. K i Obserwacja działają, bo korzystają z modelu wysokości (GUGiK / EU-DEM). <button class="ghost" id="osmRetry" style="padding:2px 6px">Sprawdź ponownie</button></div>
     <div class="tabs">
       <div class="tab" data-mod="V" title="Observation &amp; Fields of Fire"><b>O</b><span>Obserwacja</span></div>
       <div class="tab act" data-mod="C" title="Cover &amp; Concealment"><b>C</b><span>Ukrycie</span></div>
@@ -176,7 +176,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
 
     <div class="pan" id="panV" style="display:none">
       <h2>Observation &amp; Fields of Fire</h2>
-      <p class="sub">Widoczność z obiektu, wzniesień z analizy K i własnych OP (krok 3) na podstawie NMT GUGiK. Las i zabudowa z analizy C zasłaniają widok. Wynik: pokrycie obserwacją i martwe pola.</p>
+      <p class="sub">Widoczność z obiektu, wzniesień z analizy K i własnych OP (krok 3) na podstawie modelu wysokości: NMT GUGiK w Polsce, EU-DEM/SRTM w pozostałej Europie. Las i zabudowa z analizy C zasłaniają widok. Wynik: pokrycie obserwacją i martwe pola.</p>
       <div class="row" style="margin-top:4px">
         <div><label for="vHObs">Wys. obserwatora [m]</label><input id="vHObs" type="number" value="2" min="0" max="50" step="0.5"></div>
         <div><label for="vHTgt">Wys. celu [m]</label><input id="vHTgt" type="number" value="2" min="0" max="20" step="0.5"></div>
@@ -248,7 +248,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
 
     <div class="pan" id="panK" style="display:none">
       <h2>Key Terrain</h2>
-      <p class="sub">Dominujące wzniesienia z NMT GUGiK oraz przeprawy i węzły dróg z analiz O i A. Najlepiej uruchomić po O i A. Wnioski zależą od rodzaju zadania z kroku 1.</p>
+      <p class="sub">Dominujące wzniesienia z modelu wysokości (NMT GUGiK w Polsce, EU-DEM/SRTM poza nią) oraz przeprawy i węzły dróg z analiz O i A. Najlepiej uruchomić po O i A. Wnioski zależą od rodzaju zadania z kroku 1.</p>
       <div class="btns"><button class="pri big" id="runK" disabled>Uruchom analizę K</button></div>
       <div class="msg" id="kMsg"></div>
       <div id="kOut" style="display:none">
@@ -422,18 +422,72 @@ async function osmCheck(force){
   try{ await Promise.any(OVERPASS.map(u=>ovTry(u,q,20000))); osmStatus(true); }catch(e){ osmStatus(false); }
 }
 function osmStatus(ok){ const n=document.getElementById('osmNote'); if(n) n.style.display=ok?'none':''; }
-async function nmtHeights(pts){ // pts: [{lat,lon}] -> [h|null]
-  const out=[];
-  for(let i=0;i<pts.length;i+=150){
-    const chunk=pts.slice(i,i+150).map(p=>{const q=toPL(p.lat,p.lon);return `${q.x.toFixed(1)} ${q.y.toFixed(1)}`;});
-    try{
-      const r=await fetch('https://services.gugik.gov.pl/nmt/?request=GetHByPointList&list='+encodeURIComponent(chunk.join(',')));
-      const t=await r.text();
-      const v=t.split(',').map(s=>s.trim().split(/\s+/)).filter(a=>a.length>=3).map(a=>parseFloat(a[2]));
-      chunk.forEach((_,k)=>out.push(isFinite(v[k])?v[k]:null));
-    }catch(e){ chunk.forEach(()=>out.push(null)); }
-  }
+// ---------- Wysokości: NMT GUGiK w Polsce, EU-DEM/SRTM (kafle Terrarium) w pozostałej Europie ----------
+// uproszczona granica Polski poprowadzona nieco do wewnątrz – rejon w całości wewnątrz → GUGiK; w przeciwnym razie Terrarium
+const PL_BORDER=[[54.42,14.25],[54.55,16.0],[54.78,17.5],[54.83,18.3],[54.62,18.8],[54.4,19.0],[54.36,19.7],[54.34,21.0],[54.3,22.5],[54.3,22.75],
+  [54.0,23.45],[53.6,23.85],[53.1,23.85],[52.7,23.85],[52.25,23.12],[51.95,23.6],[51.55,23.6],[51.2,23.95],[50.85,24.05],[50.45,23.9],[50.25,23.5],
+  [49.95,22.95],[49.6,22.65],[49.15,22.8],[49.05,22.6],[49.2,22.0],[49.4,21.2],[49.38,20.4],[49.24,20.1],[49.22,19.85],[49.42,19.55],[49.55,19.0],[49.65,18.8],
+  [49.9,18.55],[50.03,18.1],[50.2,17.75],[50.32,17.2],[50.4,16.95],[50.22,16.75],[50.5,16.3],[50.65,16.05],[50.75,15.3],[50.95,15.05],[51.05,14.85],
+  [51.4,14.98],[51.75,14.7],[52.05,14.75],[52.4,14.6],[52.8,14.2],[53.2,14.45],[53.75,14.3],[53.9,14.25],[54.42,14.25]].map(([a,b])=>[b,a]);
+const PL_POLY=turf.polygon([PL_BORDER]);
+const inPoland=(lat,lon)=>turf.booleanPointInPolygon(turf.point([lon,lat]),PL_POLY);
+const DEM_ERR='Brak danych wysokościowych dla rejonu (serwisy GUGiK i AWS Terrain Tiles nie odpowiedziały). Spróbuj ponownie za chwilę.';
+const DEM={gugik:{name:'NMT GUGiK',short:'GUGiK NMT',dsm:false},ter:{name:'EU-DEM / SRTM',short:'EU-DEM/SRTM terrain tiles',dsm:true}};
+// pts: [{lat,lon}] → [h|null]; GUGiK pyta w PL-1992, 150 punktów; brak wysokości = 2 liczby zamiast 3 (indeksy zachowane)
+async function gugikH(pts){
+  const list=pts.map(p=>{const q=toPL(p.lat,p.lon);return `${q.x.toFixed(1)} ${q.y.toFixed(1)}`;});
+  const r=await fetch('https://services.gugik.gov.pl/nmt/?request=GetHByPointList&list='+encodeURIComponent(list.join(',')));
+  if(!r.ok) throw new Error('GUGiK HTTP '+r.status);
+  const e=(await r.text()).split(',').map(s=>s.trim().split(/\s+/)); if(e.length!==pts.length) throw new Error('GUGiK: niezgodna liczba punktów');
+  return e.map(a=>{ const v=a.length>=3?parseFloat(a[2]):NaN; return isFinite(v)&&v>-100?v:null; });
+}
+// Kafle wysokości Terrarium (AWS Terrain Tiles: EU-DEM/SRTM w Europie) – kilka obrazków PNG na cały rejon
+// h = R·256 + G + B/256 − 32768; zoom 12 (~25 m/piksel w Polsce), mniejszy przy dużym rejonie
+const TER_URL=(z,x,y)=>`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+const terTiles=new Map(); // cache: "z/x/y" → Promise<Uint8ClampedArray|null>
+function terTile(z,x,y){ const k=`${z}/${x}/${y}`; if(!terTiles.has(k)) terTiles.set(k,(async()=>{
+  for(let t=0;t<2;t++){ try{ const r=await fetch(TER_URL(z,x,y)); if(!r.ok) throw new Error('HTTP '+r.status);
+    const bmp=await createImageBitmap(await r.blob()), c=document.createElement('canvas'); c.width=c.height=256;
+    const g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(bmp,0,0); return g.getImageData(0,0,256,256).data; }
+  catch(e){ console.warn('Terrarium',k,e.message); } } terTiles.delete(k); return null; })()); return terTiles.get(k); }
+const terXY=(lat,lon,z)=>{ const n=2**z, s=Math.sin(lat*Math.PI/180); return [(lon+180)/360*n*256, (0.5-Math.log((1+s)/(1-s))/(4*Math.PI))*n*256]; };
+async function terH(pts,onProg){
+  if(!pts.length) return [];
+  let z=12, px, tiles;
+  for(;z>=8;z--){ px=pts.map(p=>terXY(p.lat,p.lon,z)); const xs=px.map(p=>p[0]), ys=px.map(p=>p[1]);
+    const tx0=Math.floor((Math.min(...xs)-1)/256), tx1=Math.floor((Math.max(...xs)+1)/256), ty0=Math.floor((Math.min(...ys)-1)/256), ty1=Math.floor((Math.max(...ys)+1)/256);
+    tiles=[]; for(let x=tx0;x<=tx1;x++) for(let y=ty0;y<=ty1;y++) tiles.push([x,y]); if(tiles.length<=36) break; }
+  let done=0; const T=new Map();
+  await Promise.all(tiles.map(async([x,y])=>{ T.set(x+'/'+y,await terTile(z,x,y)); done++; onProg&&onProg(Math.round(done/tiles.length*pts.length),pts.length); }));
+  const pix=(X,Y)=>{ const tx=Math.floor(X/256), ty=Math.floor(Y/256), d=T.get(tx+'/'+ty); if(!d) return null;
+    const k=((Y-ty*256)*256+(X-tx*256))*4; return d[k]*256+d[k+1]+d[k+2]/256-32768; };
+  return px.map(([fx,fy])=>{ fx-=0.5; fy-=0.5; const X=Math.floor(fx), Y=Math.floor(fy), a=fx-X, b=fy-Y;
+    const v=[pix(X,Y),pix(X+1,Y),pix(X,Y+1),pix(X+1,Y+1)]; if(v.some(q=>q==null)) return null;
+    const h=v[0]*(1-a)*(1-b)+v[1]*a*(1-b)+v[2]*(1-a)*b+v[3]*a*b; return h>-100?Math.round(h*10)/10:null; });
+}
+const demFor=(lat,lon,km=0)=>{ if(!inPoland(lat,lon)) return 'ter'; if(!km) return 'gugik';
+  const c=turf.circle([lon,lat],km,{steps:24}); return c.geometry.coordinates[0].every(([x,y])=>inPoland(y,x))?'gugik':'ter'; };
+// wysokości dla listy punktów wg źródła
+async function demHeights(pts,src,onProg,workers=4){
+  if(src==='ter') return terH(pts,onProg);
+  const out=new Array(pts.length).fill(null), size=150, chunks=[];
+  for(let k=0;k<pts.length;k+=size) chunks.push(k);
+  let next=0, done=0;
+  async function worker(){ while(next<chunks.length){ const k=chunks[next++], ch=pts.slice(k,k+size);
+    let v=null; try{ v=await gugikH(ch); }catch(e){ console.warn(e.message); }
+    if(v) v.forEach((h,m)=>out[k+m]=h);
+    done+=ch.length; onProg&&onProg(done,pts.length); } }
+  await Promise.all(Array.from({length:workers},worker));
   return out;
+}
+let demLast='gugik'; // źródło ostatnich wysokości punktów (do opisu w danych)
+async function nmtHeights(pts){ // pojedyncze punkty (las w C, punkty własne)
+  if(!pts.length) return [];
+  const src=pts.every(p=>inPoland(p.lat,p.lon))?'gugik':'ter';
+  let h=await demHeights(pts,src,null,2);
+  if(src==='gugik'&&h.some(v=>v==null)){ const miss=pts.map((p,i)=>h[i]==null?i:-1).filter(i=>i>=0);
+    const h2=await terH(miss.map(i=>pts[i])); miss.forEach((i,k)=>h[i]=h2[k]); }
+  demLast=src; return h;
 }
 
 // ---------- Analiza C (czysta logika, bez mapy) ----------
@@ -513,7 +567,7 @@ function cText(R, ctx){
   if(W.length) L.push(`• ${W[0].code} is the main concealed area for staging, UAV launch or withdrawal – requires observation.`);
   if(low.length) L.push(`• Sectors ${low.join('/')} lack concealment – movement there is exposed to observation.`);
   if(R.pct.orchard>=1) L.push(`• Orchard concealment is seasonal – reduced in winter (leaf-off).`);
-  L.push(`• Data: OSM (confidence B) – verify woodland extent on orthophoto before use.`);
+  L.push(`• Data: OSM (confidence B)${demLast==='ter'?', woodland heights from EU-DEM/SRTM':''} – verify woodland extent on orthophoto before use.`);
   return L.join('\n');
 }
 
@@ -891,7 +945,7 @@ $('runC').onclick=async()=>{
     msg('cMsg','Liczenie powierzchni i sektorów…');
     await new Promise(r=>setTimeout(r,20));
     const R=analyzeC(data,S.obj,S.radius);
-    msg('cMsg','Pobieranie wysokości z NMT GUGiK…');
+    msg('cMsg','Pobieranie wysokości terenu…');
     const h=await nmtHeights(R.list);
     R.list.forEach((p,i)=>{ p.h=h[i]; p.mgrs=toMgrs(p.lat,p.lon); p.db=dbTxt(p.lat,p.lon); p.status='auto'; });
     S.C=R; dirty.C=false; renderC();
@@ -1161,7 +1215,8 @@ async function addSlide(pptx,mod){
   s.addShape(pptx.ShapeType.rect,{x:8.05,y:ty,w:4.95,h:ch,fill:{color:'FFF6D6'},line:{color:'E0B84B',width:0.75}});
   s.addText([{text:'CONCLUSIONS',options:{bold:true,fontSize:10,color:'0A1030',breakLine:true}},...conc.map(t=>({text:t,options:{bullet:true,fontSize:9,color:'1A1A1A',breakLine:true}}))],
     {x:8.15,y:ty+0.05,w:4.75,h:ch-0.1,valign:'top',fontFace:'Calibri',paraSpaceAfter:2,fit:'shrink'});
-  s.addText('Source: © OpenStreetMap contributors (ODbL), GUGiK NMT · draft – verify before use',{x:0.4,y:7.1,w:9,h:0.25,fontSize:7.5,color:'8A90A6',fontFace:'Calibri'});
+  const gS=[S.K&&S.K.grid,S.V&&S.V.grid].filter(Boolean).map(g=>demOf(g).short), srcTxt=[...new Set(gS.length?gS:[S.obj&&!inPoland(S.obj.lat,S.obj.lon)?DEM.ter.short:DEM.gugik.short])].join(', ');
+  s.addText(`Source: © OpenStreetMap contributors (ODbL), ${srcTxt} · draft – verify before use`,{x:0.4,y:7.1,w:9,h:0.25,fontSize:7.5,color:'8A90A6',fontFace:'Calibri'});
   return true;
 }
 async function exportSlides(mods){
@@ -1394,35 +1449,41 @@ const KCOL={khill:'#8d5524',kcross:'#c026d3',kjunc:'#e11d48',kdefile:'#2e7d32',k
 Object.assign(K_NAME,K_KINDS); Object.assign(CAT_FILL,{khill:'#f1e4d3',kcross:'#fae8ff',kjunc:'#ffe4e6',kdefile:'#dcfce7',kother:'#ede9fe'});
 Object.assign(GEOM_OF,{khill:'point',kcross:'point',kjunc:'point',kdefile:'point',kother:'point'});
 
-// siatka wysokości NMT GUGiK w rejonie (układ PL-1992, i = północ, j = wschód) – wspólna z przyszłym modułem Observation
+// siatka wysokości w rejonie, w lokalnym odwzorowaniu poprzecznym Merkatora ze środkiem w obiekcie
+// (odległości poprawne w całej Europie; i = północ, j = wschód). Starsze projekty: PL-1992 (brak G.proj).
+const gProjCache=new WeakMap();
+function gConv(G){ let c=gProjCache.get(G); if(!c){ c=proj4('EPSG:4326',G.proj||'EPSG:2180'); gProjCache.set(G,c); } return c; }
+function gFwd(G,lat,lon){ const [e,n]=gConv(G).forward([lon,lat]); return {x:n,y:e}; }
+function gInv(G,x,y){ const [lon,lat]=gConv(G).inverse([y,x]); return {lat,lon}; }
+const localProj=c=>`+proj=tmerc +lat_0=${c.lat.toFixed(6)} +lon_0=${c.lon.toFixed(6)} +k=1 +x_0=0 +y_0=0 +ellps=WGS84 +units=m +no_defs`;
 async function nmtGrid(center,radiusKm,onProg){
-  const c=toPL(center.lat,center.lon), R=radiusKm*1000, step=Math.max(100,Math.round(R*2/44/10)*10);
+  const R=radiusKm*1000, step=Math.max(100,Math.round(R*2/44/10)*10);
   const RB=R+Math.max(600,3*step); // pas poza rejonem, żeby nie brać za szczyt zbocza rosnącego za granicą
   const n=Math.ceil(RB/step), size=2*n+1, cells=[];
-  for(let i=0;i<size;i++) for(let j=0;j<size;j++){ const dx=(i-n)*step, dy=(j-n)*step; if(dx*dx+dy*dy<=RB*RB) cells.push({i,j,x:c.x+dx,y:c.y+dy}); }
-  const h=new Array(size*size).fill(null), chunks=[]; for(let k=0;k<cells.length;k+=150) chunks.push(cells.slice(k,k+150));
-  let next=0, done=0, ok=0;
-  async function worker(){ while(next<chunks.length){ const ch=chunks[next++];
-    try{ const r=await fetch('https://services.gugik.gov.pl/nmt/?request=GetHByPointList&list='+encodeURIComponent(ch.map(p=>`${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(',')));
-      const v=(await r.text()).split(',').map(s=>s.trim().split(/\s+/)).filter(a=>a.length>=3).map(a=>parseFloat(a[2]));
-      ch.forEach((p,k)=>{ if(isFinite(v[k])&&v[k]>-100){ h[p.i*size+p.j]=v[k]; ok++; } });
-    }catch(e){}
-    done+=ch.length; onProg&&onProg(done,cells.length); } }
-  await Promise.all([worker(),worker(),worker(),worker()]);
-  return {step,n,size,x0:c.x,y0:c.y,h,rAO:R,cells:cells.length,ok};
+  const G={step,n,size,x0:0,y0:0,proj:localProj(center),c:{lat:center.lat,lon:center.lon},rAO:R};
+  for(let i=0;i<size;i++) for(let j=0;j<size;j++){ const dx=(i-n)*step, dy=(j-n)*step; if(dx*dx+dy*dy<=RB*RB){ const ll=gInv(G,dx,dy); cells.push({i,j,lat:ll.lat,lon:ll.lon}); } }
+  let src=demFor(center.lat,center.lon,RB/1000);
+  let v=await demHeights(cells,src,(d,t)=>onProg&&onProg(d,t,src));
+  // GUGiK nie odpowiedział albo brak danych → całość z kafli Terrarium (spójny model)
+  if(src==='gugik'&&v.filter(x=>x==null).length>cells.length*0.05){ src='ter'; v=await demHeights(cells,src,(d,t)=>onProg&&onProg(d,t,src)); }
+  const h=new Array(size*size).fill(null); let ok=0;
+  cells.forEach((p,k)=>{ if(v[k]!=null){ h[p.i*size+p.j]=v[k]; ok++; } });
+  return Object.assign(G,{h,cells:cells.length,ok,src});
 }
+const demOf=G=>DEM[G&&G.src||'gugik'];
+const demMsg=id=>(d,n,src)=>msg(id,`Pobieranie wysokości (${DEM[src].name})… ${Math.round(d/n*100)}%`);
 const gIn=(G,i,j)=>((i-G.n)**2+(j-G.n)**2)*G.step*G.step<=G.rAO*G.rAO;
 const gAt=(G,i,j)=>(i<0||j<0||i>=G.size||j>=G.size)?null:G.h[i*G.size+j];
-const gLL=(G,i,j)=>fromPL(G.x0+(i-G.n)*G.step,G.y0+(j-G.n)*G.step);
-function gH(G,lat,lon){ const p=toPL(lat,lon), i=Math.round((p.x-G.x0)/G.step)+G.n, j=Math.round((p.y-G.y0)/G.step)+G.n;
+const gLL=(G,i,j)=>gInv(G,G.x0+(i-G.n)*G.step,G.y0+(j-G.n)*G.step);
+function gH(G,lat,lon){ const p=gFwd(G,lat,lon), i=Math.round((p.x-G.x0)/G.step)+G.n, j=Math.round((p.y-G.y0)/G.step)+G.n;
   for(let r=0;r<=2;r++) for(let a=-r;a<=r;a++) for(let b=-r;b<=r;b++){ const v=gAt(G,i+a,j+b); if(v!=null) return v; } return null; }
 function inDir(lat,lon,dir){ if(!dir||!S.obj) return false; const b=(turf.bearing(turf.point([S.obj.lon,S.obj.lat]),turf.point([lon,lat]))+360)%360;
   return Math.abs(((b-DIRS.indexOf(dir)*45+540)%360)-180)<=45; }
 
 function analyzeK(G,center,radiusKm,o){
-  const vals=G.h.filter((v,q)=>v!=null&&gIn(G,Math.floor(q/G.size),q%G.size)).sort((a,b)=>a-b); if(vals.length<10) throw new Error('Brak danych wysokościowych NMT dla rejonu (serwis GUGiK nie odpowiedział).');
+  const vals=G.h.filter((v,q)=>v!=null&&gIn(G,Math.floor(q/G.size),q%G.size)).sort((a,b)=>a-b); if(vals.length<10) throw new Error(DEM_ERR);
   const med=vals[vals.length>>1], objH=gH(G,center.lat,center.lon), C=turf.point([center.lon,center.lat]);
-  const stats={min:vals[0],max:vals[vals.length-1],med,obj:objH,relief:vals[vals.length-1]-vals[0],step:G.step};
+  const stats={min:vals[0],max:vals[vals.length-1],med,obj:objH,relief:vals[vals.length-1]-vals[0],step:G.step,src:G.src||'gugik'};
   const near=(a,b,km)=>turf.distance(turf.point([a.lon,a.lat]),turf.point([b.lon,b.lat]))<km;
   const brgCard=(lat,lon)=>card((turf.bearing(C,turf.point([lon,lat]))+360)%360);
   const items=[];
@@ -1488,7 +1549,9 @@ function kText(R,ctx){
   const jn=k('kjunc'); if(jn.length) L.push(`• ${cd(jn)} control${jn.length>1?'':'s'} movement on several routes – `+(t==='recon'?'observe to determine the direction of enemy movement.':t==='attack'?'secure to keep freedom of manoeuvre.':`block or observe to control access to ${o}.`));
   const df=k('kdefile'); if(df.length) L.push(`• Defile${df.length>1?'s':''} ${cd(df)} – `+(t==='attack'?'enemy ambush risk; clear before passage.':'favourable for blocking and ambush.'));
   if(ctx.enemyDir){ const e=act.filter(i=>inDir(i.lat,i.lon,ctx.enemyDir)); if(e.length) L.push(`• Key terrain in enemy direction (${ctx.enemyDir}): ${cd(e)} – priority for surveillance and early warning.`); }
-  L.push(`• Data: GUGiK NMT (grid ${st.step} m) and OSM (confidence B) – draft for the commander's decision; verify on the ground.`);
+  const dm=DEM[st.src||'gugik'];
+  if(dm.dsm&&hl.length) L.push(`• Elevation is a surface model (includes tree canopy and buildings) – a woodland block may appear as a height; confirm ${cd(hl)} on the map.`);
+  L.push(`• Data: ${dm.short} (grid ${st.step} m) and OSM (confidence B) – draft for the commander's decision; verify on the ground.`);
   return L.join('\n');
 }
 
@@ -1496,8 +1559,8 @@ $('runK').onclick=async()=>{
   if(!S.obj) return; const btn=$('runK'); btn.disabled=true;
   try{
     const bb=turf.bbox(turf.circle([S.obj.lon,S.obj.lat],S.radius,{units:'kilometers'})), b=`${bb[1]},${bb[0]},${bb[3]},${bb[2]}`;
-    const peaksP=Promise.race([overpass(`[out:json][timeout:25];node["natural"~"^(peak|hill)$"]["name"](${b});out;`).then(d=>d.elements.map(e=>({name:e.tags.name,lat:e.lat,lon:e.lon}))).catch(()=>[]),new Promise(r=>setTimeout(()=>r([]),20000))]);
-    const G=await nmtGrid(S.obj,S.radius,(d,n)=>msg('kMsg',`Pobieranie wysokości z NMT GUGiK… ${Math.round(d/n*100)}%`));
+    const peaksP=Promise.race([overpass(`[out:json][timeout:25];node["natural"~"^(peak|hill)$"]["name"](${b});out;`).then(d=>d.elements.map(e=>({name:e.tags.name,lat:e.lat,lon:e.lon}))).catch(()=>[]),new Promise(r=>setTimeout(()=>r([]),12000))]);
+    const G=await nmtGrid(S.obj,S.radius,demMsg('kMsg'));
     msg('kMsg','Nazwy wzniesień z OSM…'); const peaks=await peaksP;
     const R=analyzeK(G,S.obj,S.radius,{peaks,O:S.O,A:S.A,wood:S.C&&S.C.U&&S.C.U.woodland||null,enemyDir:$('enemyDir').value});
     R.items.forEach(i=>{ i.mgrs=toMgrs(i.lat,i.lon); i.db=dbTxt(i.lat,i.lon); });
@@ -1542,12 +1605,14 @@ function bil(G,fi,fj){ const i0=Math.floor(fi), j0=Math.floor(fj), a=fi-i0, b=fj
   const v00=gAt(G,i0,j0), v10=gAt(G,i0+1,j0), v01=gAt(G,i0,j0+1), v11=gAt(G,i0+1,j0+1);
   if(v00==null||v10==null||v01==null||v11==null) return gAt(G,Math.round(fi),Math.round(fj));
   return v00*(1-a)*(1-b)+v10*a*(1-b)+v01*(1-a)*b+v11*a*b; }
-function cellOf(G,lat,lon){ const p=toPL(lat,lon), i=Math.round((p.x-G.x0)/G.step)+G.n, j=Math.round((p.y-G.y0)/G.step)+G.n;
+function cellOf(G,lat,lon){ const p=gFwd(G,lat,lon), i=Math.round((p.x-G.x0)/G.step)+G.n, j=Math.round((p.y-G.y0)/G.step)+G.n;
   return (i<0||j<0||i>=G.size||j>=G.size)?-1:i*G.size+j; }
 // maska roślinności i zabudowy z analizy C: wysokość przeszkody [m] i las (W)
 function vegMask(G,C){
   const N=G.size*G.size, M=new Array(N).fill(0), W=new Array(N).fill(0); if(!C||!C.U) return {M,W,has:false};
-  const polys=[]; [['woodland',15],['builtup',8],['orchard',4],['scrub',2]].forEach(([k,hg])=>{ const u=C.U[k]; if(!u) return;
+  // model NMT (teren) → pełna wysokość lasu/zabudowy; EU-DEM/SRTM to model powierzchni (zawiera już część koron i budynków) → tylko dopełnienie
+  const H=demOf(G).dsm?[['woodland',5],['builtup',3],['orchard',0],['scrub',0]]:[['woodland',15],['builtup',8],['orchard',4],['scrub',2]];
+  const polys=[]; H.forEach(([k,hg])=>{ const u=C.U[k]; if(!u) return;
     const cs=u.geometry.type==='Polygon'?[u.geometry.coordinates]:u.geometry.coordinates; cs.forEach(c=>{ const p=turf.polygon(c); polys.push({p,bb:turf.bbox(p),hg,k}); }); });
   for(let i=0;i<G.size;i++) for(let j=0;j<G.size;j++){ const q=i*G.size+j; if(G.h[q]==null) continue; const ll=gLL(G,i,j), pt=turf.point([ll.lon,ll.lat]);
     for(const o of polys){ if(ll.lon<o.bb[0]||ll.lon>o.bb[2]||ll.lat<o.bb[1]||ll.lat>o.bb[3]||o.hg<=M[q]) continue;
@@ -1581,10 +1646,10 @@ function makeObserver(R,o){
 $('runV').onclick=async()=>{
   if(!S.obj) return; const btn=$('runV'); btn.disabled=true;
   try{
-    const c0=toPL(S.obj.lat,S.obj.lon); let G=S.K&&S.K.grid;
-    if(!G||G.rAO!==S.radius*1000||Math.abs(G.x0-c0.x)>1||Math.abs(G.y0-c0.y)>1)
-      G=await nmtGrid(S.obj,S.radius,(d,n)=>msg('vMsg',`Pobieranie wysokości z NMT GUGiK… ${Math.round(d/n*100)}%`));
-    if(G.h.filter(v=>v!=null).length<10) throw new Error('Brak danych wysokościowych NMT dla rejonu (serwis GUGiK nie odpowiedział).');
+    let G=S.K&&S.K.grid;
+    if(!G||!G.proj||G.rAO!==S.radius*1000||Math.abs(G.c.lat-S.obj.lat)>1e-5||Math.abs(G.c.lon-S.obj.lon)>1e-5)
+      G=await nmtGrid(S.obj,S.radius,demMsg('vMsg'));
+    if(G.h.filter(v=>v!=null).length<10) throw new Error(DEM_ERR);
     msg('vMsg','Maska lasu i zabudowy…'); await new Promise(r=>setTimeout(r,20));
     const mk=vegMask(G,S.C);
     const R={grid:G,M:mk.M,W:mk.W,veg:mk.has,hObs:Math.max(0,+$('vHObs').value||2),hTgt:Math.max(0,+$('vHTgt').value||2),radiusKm:S.radius,items:[],deadPos:{}};
@@ -1604,7 +1669,7 @@ function gridPolys(G,test){
   const N=G.size, s=G.step, polys=[];
   for(let i=0;i<N;i++){ let j=0; while(j<N){ if(!test(i*N+j,i,j)){ j++; continue; } let j2=j; while(j2+1<N&&test(i*N+j2+1,i,j2+1)) j2++;
     const x=G.x0+(i-G.n)*s, y1=G.y0+(j-G.n)*s-s/2, y2=G.y0+(j2-G.n)*s+s/2;
-    polys.push([[[x-s/2,y1],[x-s/2,y2],[x+s/2,y2],[x+s/2,y1]].map(([a,b])=>{ const p=fromPL(a,b); return [p.lat,p.lon]; })]); j=j2+1; } }
+    polys.push([[[x-s/2,y1],[x-s/2,y2],[x+s/2,y2],[x+s/2,y1]].map(([a,b])=>{ const p=gInv(G,a,b); return [p.lat,p.lon]; })]); j=j2+1; } }
   return polys;
 }
 function renderV(){
@@ -1689,8 +1754,9 @@ function vText(R,ctx){
   }
   if(ctx.enemyDir){ const s=cv.sectors.find(x=>x.dir===ctx.enemyDir); if(s) L.push(`• Enemy direction (${ctx.enemyDir}): ~${f(s.obj)}% observed from ${o}, ~${f(s.any)}% from all posts – ${s.any>=60?'adequate early warning':'insufficient early warning; add OP or UAV'}.`); }
   const wd=act.filter(i=>i.wooded); if(wd.length) L.push(`• ${wd.map(i=>i.code).join(', ')} in woodland – real fields of view smaller; requires elevated post or clearing.`);
-  if(!R.veg) L.push(`• Vegetation not included (run C) – visibility is terrain-only and overestimated.`);
-  L.push(`• Data: GUGiK NMT (grid ${R.grid.step} m), line-of-sight model${R.veg?', woodland 15 m and built-up 8 m from OSM':''} – verify on the ground.`);
+  if(!R.veg) L.push(demOf(R.grid).dsm?`• OSM vegetation not included (run C) – the surface model captures woodland only partly; visibility may be overestimated.`:`• Vegetation not included (run C) – visibility is terrain-only and overestimated.`);
+  const dm=demOf(R.grid);
+  L.push(`• Data: ${dm.short} (grid ${R.grid.step} m), line-of-sight model`+(dm.dsm?` on a surface model (canopy and buildings partly included${R.veg?'; OSM woodland +5 m, built-up +3 m':''})`:R.veg?', woodland 15 m and built-up 8 m from OSM':'')+' – verify on the ground.');
   return L.join('\n');
 }
 $('regenV').onclick=()=>{ if(S.V){ dirty.V=false; $('vText').value=vText(S.V,{objName:S.obj.name,...ctx()}); } };
