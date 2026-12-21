@@ -1,0 +1,22 @@
+/* Radlab tools – wspólny motyw "Jasny minimal" */
+:root{
+  --bg:#f6f7f9; --bg-2:#eef1f5; --surface:#ffffff;
+  --text:#111827; --muted:#5f6b7a; --faint:#8a94a3;
+  --line:#e3e7ed; --line-2:#cfd6df;
+  --accent:#2563eb; --accent-hover:#1d4fd7; --accent-bg:#eaf1fe; --accent-line:#a9c3f7;
+  --ok:#15803d; --ok-bg:#e8f6ec; --bad:#c62828; --bad-bg:#fdecec; --warn:#a15c00; --warn-bg:#fff4e0;
+  --r:10px; --r-lg:16px;
+  --shadow-sm:0 1px 2px rgba(16,24,40,.06);
+  --shadow-md:0 6px 20px -6px rgba(16,24,40,.14),0 2px 6px -2px rgba(16,24,40,.06);
+  --shadow-lg:0 16px 40px -12px rgba(16,24,40,.22),0 4px 10px -4px rgba(16,24,40,.08);
+  --font:"Inter","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+  --mono:"JetBrains Mono",Consolas,"Cascadia Mono","Courier New",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 var(--font);-webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+.brand{display:inline-flex;align-items:center;gap:10px;font-weight:650;font-size:16px;color:var(--text);text-decoration:none;letter-spacing:-.01em}
+.brand-mark{width:30px;height:30px;border-radius:9px;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:15px;font-weight:700}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--accent-bg);color:var(--accent)}
+.pill-muted{background:var(--bg-2);color:var(--muted)}
