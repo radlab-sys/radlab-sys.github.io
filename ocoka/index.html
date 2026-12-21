@@ -124,7 +124,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
 <aside id="side">
   <div class="side-head">
     <a class="back" href="../"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Radlab tools</a>
-    <div class="title-row"><h1>OCOKA</h1><span class="ver">v2.7</span></div>
+    <div class="title-row"><h1>OCOKA</h1><span class="ver">v2.8</span></div>
     <p class="lead">Analiza terenu wokół obiektu. Dane zostają w przeglądarce.</p>
     <nav class="steps">
       <button data-step="1" class="act"><span class="n">1</span>Obiekt</button>
@@ -141,7 +141,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
     <p class="sub">Wpisz współrzędne albo wskaż punkt na mapie.</p>
     <label for="objName">Nazwa obiektu</label>
     <input id="objName" placeholder="OBJ Alpha">
-    <label for="objMgrs">Współrzędne (MGRS, WGS84 lub PL-1992)</label>
+    <label for="objMgrs">Współrzędne (MGRS, WGS84, UTM lub PL-1992)</label>
     <input id="objMgrs" class="mono" placeholder="34U AB 12345 67890">
     <div class="row">
       <div><label for="radius">Promień rejonu [km]</label><input id="radius" type="number" min="0.5" max="15" step="0.5" value="3"></div>
@@ -303,7 +303,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
     <div class="tools"><button class="ghost" id="copyPt">Kopiuj tabelę (PowerPoint)</button></div>
 
     <h2 style="margin-top:28px">Przelicznik współrzędnych</h2>
-    <label for="convIn">MGRS, „lat, lon” albo PL-1992 „x y”</label>
+    <label for="convIn">MGRS, „lat, lon”, UTM „34U 432100 5531000” albo PL-1992 „x y”</label>
     <input id="convIn" class="mono" placeholder="34U AB 12345 67890">
     <div class="conv" id="convOut"></div>
   </section>
@@ -329,11 +329,11 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
       <button id="expGeo">Eksport GeoJSON</button>
     </div>
     <input type="file" id="fileIn" accept=".json,.geojson" style="display:none">
-    <div class="note">Bez automatycznego kadru slajd pokaże aktualny widok mapy. Podkład GUGiK może nie dać się skopiować, wtedy użyj OSM. Projekt zapisuje się tylko na Twoim dysku: nie wgrywaj plików projektów do repozytorium.</div>
+    <div class="note">Bez automatycznego kadru slajd pokaże aktualny widok mapy. Podkład GUGiK może nie dać się skopiować, wtedy użyj OSM albo zdjęć satelitarnych Esri. Projekt zapisuje się tylko na Twoim dysku: nie wgrywaj plików projektów do repozytorium.</div>
   </section>
   </div>
 
-  <div class="foot">© OpenStreetMap contributors (ODbL), © GUGiK. Wyniki z OSM sprawdź na ortofotomapie przed użyciem.</div>
+  <div class="foot">© OpenStreetMap contributors (ODbL), © GUGiK, EU-DEM/SRTM, © Esri. Wyniki z OSM sprawdź na zdjęciach lotniczych przed użyciem.</div>
 </aside>
 </div>
 
@@ -363,9 +363,15 @@ function fmtMgrs(s){ // 34UAB1234567890 -> 34U AB 12345 67890
 function toMgrs(lat,lon){ return fmtMgrs(MGRS.forward([lon,lat],5)); }
 function fromMgrs(s){ const p = MGRS.toPoint(s.replace(/\s/g,'').toUpperCase()); return {lat:p[1],lon:p[0]}; }
 function toPL(lat,lon){ const [e,n]=proj4('EPSG:4326','EPSG:2180',[lon,lat]); return {x:n,y:e}; } // x=northing, y=easting
+function toUTM(lat,lon){ let z=Math.floor((lon+180)/6)+1;
+  if(lat>=56&&lat<64&&lon>=3&&lon<12) z=32; if(lat>=72&&lat<84){ z=lon<9?31:lon<21?33:lon<33?35:37; } // wyjątki Norwegii i Svalbardu
+  const [e,n]=proj4('EPSG:4326',`+proj=utm +zone=${z}${lat<0?' +south':''} +datum=WGS84 +units=m +no_defs`,[lon,lat]);
+  return {zone:z,band:'CDEFGHJKLMNPQRSTUVWXX'[Math.max(0,Math.min(20,Math.floor((lat+80)/8)))],e,n}; }
 function fromPL(x,y){ const [lon,lat]=proj4('EPSG:2180','EPSG:4326',[y,x]); return {lat,lon}; }
 function parseAny(s){
   s=s.trim(); if(!s) return null;
+  const u=/^(\d{1,2})\s*([C-HJ-NP-Xc-hj-np-x])\s+(\d{5,7}(?:[.,]\d+)?)\s*[Ee]?\s+(\d{6,8}(?:[.,]\d+)?)\s*[Nn]?$/.exec(s); // UTM: 34U 432100 5531000
+  if(u){ const z=+u[1], south=u[2].toUpperCase()<'N'; const [lon,lat]=proj4(`+proj=utm +zone=${z}${south?' +south':''} +datum=WGS84 +units=m +no_defs`,'EPSG:4326',[+u[3].replace(',','.'),+u[4].replace(',','.')]); return {lat,lon}; }
   if(/^\d{1,2}\s*[A-Za-z]\s*[A-Za-z]{2}/.test(s)) return fromMgrs(s);
   const n = s.replace(/[;,]/g,' ').split(/\s+/).map(Number).filter(v=>!isNaN(v));
   if(n.length!==2) return null;
@@ -869,7 +875,7 @@ function aText(R, ctx){
 
 // ---------- Stan i mapa ----------
 const S = {obj:null, radius:3, V:null, C:null, O:null, K:null, A:null, points:[]};
-let map, layers={}, mode=null;
+let map, layers={}, mode=null, basemapFor=()=>'';
 
 function initMap(){
   map = L.map('map',{zoomControl:true,zoomSnap:0.25,zoomDelta:0.5}).setView([52.0,19.4],7);
@@ -877,9 +883,17 @@ function initMap(){
   const topo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,crossOrigin:'anonymous',attribution:'© OpenTopoMap, © OSM'});
   const orto = L.tileLayer.wms('https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/StandardResolution',{layers:'Raster',format:'image/jpeg',maxZoom:20,attribution:'© GUGiK'});
   const relief = L.tileLayer.wms('https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/GRID1/WMS/ShadedRelief',{layers:'Raster',format:'image/png',transparent:true,opacity:.55,maxZoom:20,attribution:'© GUGiK'});
+  const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/';
+  const sat = L.tileLayer(ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,crossOrigin:'anonymous',attribution:'Imagery © Esri, Maxar, Earthstar Geographics'});
+  const shade = L.tileLayer(ESRI+'Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,maxNativeZoom:16,crossOrigin:'anonymous',opacity:.45,attribution:'Hillshade © Esri'});
+  // poza Polską podkłady GUGiK są puste → zamiana na odpowiedniki Esri (wywoływane po ustawieniu obiektu)
+  basemapFor=(lat,lon)=>{ if(inPoland(lat,lon)) return '';
+    const sw=[]; if(map.hasLayer(orto)){ map.removeLayer(orto); map.addLayer(sat); sw.push('ortofotomapę GUGiK na zdjęcia satelitarne Esri'); }
+    if(map.hasLayer(relief)){ map.removeLayer(relief); map.addLayer(shade); sw.push('cieniowanie GUGiK na cieniowanie Esri'); }
+    return sw.length?' Poza Polską: zmieniono '+sw.join(' i ')+'.':''; };
   layers.grid = L.layerGroup(); layers.obj=L.layerGroup().addTo(map); layers.rings=L.layerGroup().addTo(map); layers.ao=L.layerGroup().addTo(map); layers.v=L.layerGroup().addTo(map); layers.c=L.layerGroup().addTo(map); layers.o=L.layerGroup().addTo(map); layers.a=L.layerGroup().addTo(map); layers.k=L.layerGroup().addTo(map); layers.pts=L.layerGroup().addTo(map);
-  L.control.layers({'OSM':osm,'OpenTopoMap':topo,'Ortofotomapa (GUGiK)':orto},
-                   {'Cieniowanie NMT (GUGiK)':relief,'Siatka MGRS 1 km':layers.grid,'Obiekt':layers.obj,'Granica rejonu':layers.ao,'Pierścienie co 1 km':layers.rings,'Obserwacja (O)':layers.v,'Analiza C':layers.c,'Analiza O':layers.o,'Analiza K':layers.k,'Analiza A':layers.a,'Punkty':layers.pts},{collapsed:true}).addTo(map);
+  L.control.layers({'OSM':osm,'OpenTopoMap':topo,'Zdjęcia satelitarne (Esri, cała Europa)':sat,'Ortofotomapa (GUGiK, tylko Polska)':orto},
+                   {'Cieniowanie terenu (Esri, cała Europa)':shade,'Cieniowanie NMT (GUGiK, tylko Polska)':relief,'Siatka MGRS 1 km':layers.grid,'Obiekt':layers.obj,'Granica rejonu':layers.ao,'Pierścienie co 1 km':layers.rings,'Obserwacja (O)':layers.v,'Analiza C':layers.c,'Analiza O':layers.o,'Analiza K':layers.k,'Analiza A':layers.a,'Punkty':layers.pts},{collapsed:true}).addTo(map);
   L.control.scale({imperial:false}).addTo(map);
   map.getContainer().classList.add('mute');
   const mc=L.control({position:'topright'}); mc.onAdd=()=>{const b=L.DomUtil.create('button'); b.textContent='Podkład: przygaszony'; b.style.cssText='font-size:12px;padding:6px 10px';
@@ -918,7 +932,7 @@ function setObj(lat,lon){
   S.obj={lat,lon,name:$('objName').value.trim()}; S.radius=Math.min(15,Math.max(.5,parseFloat($('radius').value)||3));
   $('objMgrs').value=toMgrs(lat,lon);
   drawObj(); map.fitBounds(L.latLng(lat,lon).toBounds(S.radius*2200));
-  $('runC').disabled=false; $('runO').disabled=false; $('runA').disabled=false; $('runK').disabled=false; $('runV').disabled=false; msg('objMsg',`Obiekt ustawiony. Rejon analizy: promień ${S.radius} km.`,'ok');
+  $('runC').disabled=false; $('runO').disabled=false; $('runA').disabled=false; $('runK').disabled=false; $('runV').disabled=false; msg('objMsg',`Obiekt ustawiony. Rejon analizy: promień ${S.radius} km.`+(inPoland(lat,lon)?'':' Poza Polską wysokości pochodzą z EU-DEM/SRTM.')+basemapFor(lat,lon),'ok');
   osmCheck();
   refreshPts();
 }
@@ -1014,14 +1028,15 @@ $('expGeo').onclick=()=>{ if(!S.obj) return;
   if(S.O) S.O.items.filter(i=>i.status!=='rejected').forEach(i=>P(i.lat,i.lon,{module:'O',type:i.kind,code:i.code,name:i.name,detail:i.detail,maxweight:i.maxweight??null,source:'OSM',confidence:i.status==='accepted'?'A':'B',status:i.status}));
   if(S.A) S.A.items.filter(i=>i.status!=='rejected').forEach(i=>F.push({...(i.geoms[0].type==='Feature'?i.geoms[0]:{type:'Feature',geometry:i.geoms[0]}),properties:{module:'A',type:i.kind,code:i.code,name:i.name,mgrs:i.mgrs,color:i.color||null,source:i.src==='analyst'?'analyst':'OSM',confidence:i.status==='accepted'?'A':'B',status:i.status}}));
   if(S.K) S.K.items.filter(i=>i.status!=='rejected').forEach(i=>P(i.lat,i.lon,{module:'K',type:i.kind,code:i.code,name:i.name,detail:i.detail,why:i.why||'',elev:i.h??null,source:i.src==='analyst'?'analyst':'NMT/OSM',confidence:i.status==='accepted'?'A':'B',status:i.status}));
-  if(S.V){ S.V.items.filter(i=>i.status!=='rejected').forEach(i=>P(i.lat,i.lon,{module:'O-obs',type:'observation post',code:i.code,name:i.name,visible_pct:+i.pct.toFixed(1),elev:i.h??null,source:i.src==='analyst'?'analyst':'NMT',status:i.status}));
-    (S.V.dead||[]).forEach(d=>P(d.lat,d.lon,{module:'O-obs',type:'dead ground',code:d.code,area_ha:+d.ha.toFixed(1),nearest_km:+d.nearKm.toFixed(2),source:'NMT',confidence:'B'})); }
-  download(`ocoka_${(S.obj.name||'export').replace(/\W+/g,'_')}.geojson`,{type:'FeatureCollection',properties:{generator:'OCOKA v2.5',context:ctx(),radius_km:S.radius},features:F}); };
+  if(S.V){ S.V.items.filter(i=>i.status!=='rejected').forEach(i=>P(i.lat,i.lon,{module:'O-obs',type:'observation post',code:i.code,name:i.name,visible_pct:+i.pct.toFixed(1),elev:i.h??null,source:i.src==='analyst'?'analyst':demOf(S.V.grid).short,status:i.status}));
+    (S.V.dead||[]).forEach(d=>P(d.lat,d.lon,{module:'O-obs',type:'dead ground',code:d.code,area_ha:+d.ha.toFixed(1),nearest_km:+d.nearKm.toFixed(2),source:demOf(S.V.grid).short,confidence:'B'})); }
+  download(`ocoka_${(S.obj.name||'export').replace(/\W+/g,'_')}.geojson`,{type:'FeatureCollection',properties:{generator:'OCOKA v2.8',context:ctx(),radius_km:S.radius},features:F}); };
 
 // ---------- Przelicznik ----------
 $('convIn').oninput=()=>{ const o=$('convOut'); try{ const p=parseAny($('convIn').value); if(!p){o.innerHTML='';return;}
-  const pl=toPL(p.lat,p.lon);
-  o.innerHTML=`<div><span>MGRS</span><b class="mono">${toMgrs(p.lat,p.lon)}</b></div><div><span>WGS84</span><b class="mono">${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}</b></div><div><span>PL-1992 (x, y)</span><b class="mono">${pl.x.toFixed(1)} ${pl.y.toFixed(1)}</b></div>`;
+  const pl=toPL(p.lat,p.lon), u=toUTM(p.lat,p.lon), plOk=p.lat>48.8&&p.lat<55.1&&p.lon>13.8&&p.lon<24.4;
+  o.innerHTML=`<div><span>MGRS</span><b class="mono">${toMgrs(p.lat,p.lon)}</b></div><div><span>WGS84</span><b class="mono">${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}</b></div><div><span>UTM (WGS84)</span><b class="mono">${u.zone}${u.band} ${u.e.toFixed(0)} E ${u.n.toFixed(0)} N</b></div>`
+    +(plOk?`<div><span>PL-1992 (x, y)</span><b class="mono">${pl.x.toFixed(1)} ${pl.y.toFixed(1)}</b></div>`:'');
  }catch(e){ o.innerHTML='<div class="qa">Nie rozpoznano formatu</div>'; } };
 
 initMap();
