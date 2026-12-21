@@ -5,108 +5,119 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>GeoLens</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link rel="stylesheet" href="../assets/theme.css">
 <style>
-:root{--bg:#070B22;--bg2:#0B1233;--card:rgba(14,22,62,.78);--card2:#0E1640;--ink:#E3EAFF;--mute:#8C9BD0;--line:#24357F;--edge:#3D5BFF;--acc:#4C7DFF;--acc2:#38E1FF;--amber:#E8C46A;--hi:#2BD47D;--mid:#E8A93A;--lo:#FF5A6E;--track:#1A2456;--mono:"JetBrains Mono","Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;--glow:0 0 0 1px rgba(76,125,255,.35),0 0 18px rgba(61,91,255,.22)}
-*{box-sizing:border-box}
-html{scrollbar-color:#2F49C8 #0A0F2C}
-body{margin:0;color:var(--ink);font:15.5px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);background-image:radial-gradient(ellipse at 50% -10%,rgba(61,91,255,.22),transparent 60%),linear-gradient(rgba(76,125,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(76,125,255,.06) 1px,transparent 1px);background-size:100% 100%,44px 44px,44px 44px;background-attachment:fixed;min-height:100vh}
-::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:#0A0F2C}::-webkit-scrollbar-thumb{background:#2F49C8;border-radius:6px}
+/* GeoLens – motyw "Jasny minimal" (wspólny z OCOKA, zmienne bazowe w assets/theme.css) */
+:root{--ink:var(--text);--mute:var(--muted);--card:var(--surface);--card2:var(--surface);--edge:var(--accent);--acc:var(--accent);--acc2:var(--accent);
+  --amber:#b7791f;--hi:var(--ok);--mid:var(--warn);--lo:var(--bad);--track:var(--bg-2)}
+html{scroll-padding-top:72px}
+body{min-height:100vh}
 /* pasek górny */
-#topbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:16px;padding:10px 22px;background:rgba(7,11,34,.92);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);box-shadow:0 2px 18px rgba(0,0,0,.45)}
-#topbar .logo{display:flex;align-items:center;gap:10px;font:700 1.15rem var(--mono);letter-spacing:.14em;color:#DCE6FF;text-shadow:0 0 10px rgba(120,160,255,.55);text-transform:uppercase}
-#topbar .logo svg{filter:drop-shadow(0 0 6px rgba(90,140,255,.8))}
-#topbar .tag{font:600 .72rem var(--mono);letter-spacing:.14em;color:var(--amber);border:1px solid var(--amber);padding:4px 10px;border-radius:3px;text-transform:uppercase;box-shadow:0 0 10px rgba(232,196,106,.18) inset}
-#topbar .live{display:flex;align-items:center;gap:7px;font:700 .8rem var(--mono);letter-spacing:.1em;color:var(--acc2)}
-#topbar .live i{width:11px;height:11px;border-radius:50%;background:var(--hi);box-shadow:0 0 10px var(--hi);animation:pulse 1.6s infinite}
-#topbar .live.off{color:var(--lo)}#topbar .live.off i{background:var(--lo);box-shadow:0 0 10px var(--lo);animation:none}
-@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.8)}}
+#topbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:14px;padding:10px 22px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+#topbar .back{display:inline-flex;align-items:center;gap:6px;color:var(--muted);text-decoration:none;font-size:13px;padding:6px 8px;margin-left:-8px;border-radius:8px}
+#topbar .back:hover{background:var(--bg-2);color:var(--text)}
+#topbar .logo{display:flex;align-items:center;gap:10px;font-weight:650;font-size:16px;letter-spacing:-.01em}
+#topbar .tag{font-size:13px;color:var(--muted);padding-left:14px;border-left:1px solid var(--line)}
+#topbar .live{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ok);background:var(--ok-bg);padding:3px 10px;border-radius:99px}
+#topbar .live i{width:7px;height:7px;border-radius:50%;background:currentColor}
+#topbar .live.off{color:var(--bad);background:var(--bad-bg)}
 #topbar .sp{flex:1}
-#topbar .meta{font:.78rem var(--mono);color:var(--mute);letter-spacing:.06em;text-align:right;line-height:1.3}
-#topbar .meta b{color:#C9D6FF;font-weight:600}
-#topbar .ib{background:transparent;border:1px solid var(--line);color:#BFD0FF;width:38px;height:38px;padding:0;border-radius:9px;font:700 1.1rem var(--mono);box-shadow:none}
-#topbar .ib:hover{border-color:var(--edge);box-shadow:var(--glow)}
+#topbar .meta{font-size:12px;color:var(--muted);text-align:right;line-height:1.35}
+#topbar .meta b{color:var(--text);font-weight:600}
+#topbar .ib{width:36px;height:36px;padding:0;border-radius:9px;font-size:17px;background:var(--surface);color:var(--muted);border:1px solid var(--line);box-shadow:none}
+#topbar .ib:hover{color:var(--text);border-color:var(--line-2);background:var(--bg-2)}
 /* układ: menu boczne + treść */
-.layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:22px;max-width:1320px;margin:0 auto;padding:18px 20px 80px}
-#sidenav{position:sticky;top:76px;align-self:start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 10px;box-shadow:var(--glow)}
-#sidenav h3{margin:2px 8px 10px;font:700 .74rem var(--mono);letter-spacing:.18em;color:var(--mute);text-transform:uppercase}
-#sidenav a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;color:#C9D6FF;text-decoration:none;font-size:.92rem;border:1px solid transparent;margin-bottom:2px}
-#sidenav a i{width:9px;height:9px;border-radius:50%;flex:none;box-shadow:0 0 8px currentColor}
+.layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:24px;max-width:1240px;margin:0 auto;padding:22px 22px 80px}
+#sidenav{position:sticky;top:76px;align-self:start;padding:4px 0}
+#sidenav h3{margin:0 10px 8px;font-size:11px;font-weight:650;letter-spacing:.08em;color:var(--faint);text-transform:uppercase}
+#sidenav a{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;color:var(--muted);text-decoration:none;font-size:14px;margin-bottom:1px}
+#sidenav a i{width:7px;height:7px;border-radius:50%;flex:none;opacity:.85}
 #sidenav a span{flex:1}
-#sidenav a em{font:600 .72rem var(--mono);font-style:normal;color:#BFD0FF;background:#1A2A75;border:1px solid #2F49C8;border-radius:4px;padding:0 6px;min-width:24px;text-align:center}
-#sidenav a:hover{background:rgba(61,91,255,.12)}
-#sidenav a.on{background:linear-gradient(90deg,rgba(61,91,255,.35),rgba(61,91,255,.12));border-color:var(--edge);box-shadow:0 0 14px rgba(61,91,255,.35)}
+#sidenav a em{font-size:11px;font-weight:650;font-style:normal;color:var(--accent);background:var(--accent-bg);border-radius:99px;padding:1px 7px;min-width:22px;text-align:center}
+#sidenav a:hover{background:var(--bg-2);color:var(--text)}
+#sidenav a.on{background:var(--surface);color:var(--text);font-weight:600;box-shadow:var(--shadow-sm);outline:1px solid var(--line)}
 main{min-width:0}
-header{margin:4px 0 18px;padding:2px 0 0 14px;border-left:3px solid var(--edge);box-shadow:-6px 0 14px -8px var(--edge)}
-h1{margin:0;font:700 1.55rem var(--mono);letter-spacing:.06em;color:#EAF0FF;text-shadow:0 0 14px rgba(90,140,255,.5)}
-header p{margin:2px 0 0;color:var(--mute)}
-section{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px;box-shadow:var(--glow)}
-section::before,section::after{content:"";position:absolute;width:16px;height:16px;border:2px solid var(--acc);pointer-events:none;opacity:.75}
-section::before{left:-1px;bottom:-1px;border-right:0;border-top:0;border-radius:0 0 0 14px}
-section::after{right:-1px;top:-1px;border-left:0;border-bottom:0;border-radius:0 14px 0 0}
-h2{font:700 .98rem var(--mono);letter-spacing:.09em;text-transform:uppercase;margin:0 0 12px;color:#9CC0FF;text-shadow:0 0 10px rgba(90,140,255,.45)}
-h3{color:#D4DEFF}
-b,strong{color:#F1F5FF}
-a{color:var(--acc2)}
+header{margin:2px 0 20px}
+h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.02em}
+header p{margin:4px 0 0;color:var(--muted)}
+section{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:18px 20px;margin-bottom:16px;box-shadow:var(--shadow-sm)}
+h2{font-size:17px;font-weight:650;letter-spacing:-.01em;margin:0 0 12px;color:var(--text)}
+h3{color:var(--text);font-weight:650}
+b,strong{color:inherit}
 .slots{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.drop{border:1.5px dashed #3D5BFF;border-radius:12px;min-height:150px;padding:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;color:#9CC0FF;background:rgba(10,16,48,.55)}
-.drop.over{background:rgba(61,91,255,.18);box-shadow:0 0 22px rgba(61,91,255,.4) inset}
-.drop img,.drop video,.drop canvas{max-width:100%;max-height:170px;border-radius:6px}
+.drop{border:1.5px dashed var(--line-2);border-radius:12px;min-height:150px;padding:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;color:var(--muted);background:var(--bg)}
+.drop.over{border-color:var(--accent);background:var(--accent-bg)}
+.drop img,.drop video,.drop canvas{max-width:100%;max-height:170px;border-radius:8px}
 .drop input[type=range]{width:100%}
-.hint{color:var(--mute);font-size:.85rem}
-.goal{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid rgba(36,53,127,.7)}
+.hint{color:var(--muted);font-size:13px}
+.goal{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .goal:last-of-type{border:0}
-.goal input{margin-top:5px;width:18px;height:18px;accent-color:var(--acc)}
-.goal small{display:block;color:var(--mute)}
+.goal input{margin-top:3px;width:17px;height:17px;accent-color:var(--accent);flex:none}
+.goal small{display:block;color:var(--muted);font-size:13px}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-label.f{font-size:.82rem;color:var(--mute);display:block;letter-spacing:.02em}
-select,input[type=text],input[type=password],input[type=number],input[type=datetime-local],input[type=date],textarea{width:100%;padding:9px 10px;border:1px solid #2A3F9A;border-radius:8px;font:inherit;background:#0A1236;color:var(--ink)}
-select:focus,input:focus,textarea:focus{border-color:var(--acc2);box-shadow:0 0 0 2px rgba(56,225,255,.18);outline:none}
-input[type=file]{color:var(--mute);font-size:.85rem}
-input[type=file]::file-selector-button{font:600 .8rem var(--mono);letter-spacing:.06em;background:#13205F;color:#C9D6FF;border:1px solid #2F49C8;border-radius:7px;padding:6px 10px;margin-right:10px;cursor:pointer}
-input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
-button{font:700 .9rem var(--mono);letter-spacing:.07em;text-transform:uppercase;border:1px solid #5C86FF;border-radius:9px;padding:11px 18px;background:linear-gradient(180deg,#3A62F0,#2443C4);color:#fff;cursor:pointer;box-shadow:0 0 16px rgba(61,91,255,.45)}
-button:hover{box-shadow:0 0 24px rgba(61,91,255,.7)}
-button.sec{background:rgba(13,20,60,.7);color:#AFC6FF;border:1px solid #2F49C8;padding:8px 12px;box-shadow:none;font-size:.78rem}
-button.sec:hover{border-color:var(--acc2);color:#E3EAFF;box-shadow:0 0 12px rgba(56,225,255,.25)}
+label.f{font-size:13px;font-weight:550;color:var(--muted);display:block}
+select,input[type=text],input[type=password],input[type=number],input[type=datetime-local],input[type=date],textarea{width:100%;margin-top:4px;padding:9px 11px;border:1px solid var(--line-2);border-radius:var(--r);font:inherit;font-size:14px;background:var(--surface);color:var(--text)}
+select:focus,input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-bg);outline:none}
+input[type=file]{color:var(--muted);font-size:13px}
+input[type=file]::file-selector-button{font:600 13px var(--font);background:var(--surface);color:var(--text);border:1px solid var(--line-2);border-radius:8px;padding:7px 12px;margin-right:10px;cursor:pointer}
+input[type=file]::file-selector-button:hover{background:var(--bg-2)}
+input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
+button{font:600 14px var(--font);border:1px solid var(--accent);border-radius:var(--r);padding:10px 18px;background:var(--accent);color:#fff;cursor:pointer;box-shadow:var(--shadow-sm);transition:background .15s,border-color .15s}
+button:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+button.sec{background:var(--surface);color:var(--text);border:1px solid var(--line-2);padding:7px 12px;font-size:13px;box-shadow:none}
+button.sec:hover{background:var(--bg-2);border-color:var(--line-2)}
+label.sec{border-color:var(--line-2)!important;color:var(--text)!important;border-radius:var(--r)!important;font-size:13px;background:var(--surface)}
+label.sec:hover{background:var(--bg-2)}
 button:disabled{opacity:.5;cursor:wait}
-:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
-details summary{cursor:pointer;font:700 .92rem var(--mono);letter-spacing:.06em;color:#9CC0FF}
+#go{padding:12px 28px;font-size:15px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+details summary{cursor:pointer;font-weight:650;font-size:15px;color:var(--text)}
+details summary::marker{color:var(--faint)}
 details[open]>summary{margin-bottom:8px}
-.warn{background:rgba(232,169,58,.10);border:1px solid rgba(232,169,58,.6);color:#F3D59A;padding:9px 12px;border-radius:9px;margin:8px 0;font-size:.9rem}
-.warn b{color:#FFE7B3}
-.err{background:rgba(255,90,110,.12);border:1px solid var(--lo);color:#FFB8C2;padding:9px 12px;border-radius:9px;margin:8px 0;font-weight:600;box-shadow:0 0 14px rgba(255,90,110,.18)}
+.warn{background:var(--warn-bg);border:1px solid #f1d29b;color:#6b4200;padding:10px 12px;border-radius:var(--r);margin:8px 0;font-size:14px}
+.err{background:var(--bad-bg);border:1px solid #f3b8b8;color:#8f1d1d;padding:10px 12px;border-radius:var(--r);margin:8px 0;font-weight:600}
 .tbl{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:.88rem}
-th{font:700 .72rem var(--mono);letter-spacing:.08em;text-transform:uppercase;color:#8FB0FF;background:rgba(19,32,95,.55)}
-th,td{text-align:left;vertical-align:top;padding:8px 7px;border-bottom:1px solid rgba(36,53,127,.8)}
-tr:hover td{background:rgba(61,91,255,.06)}
-.badge{display:inline-block;padding:2px 9px;border-radius:5px;color:#fff;font:700 .72rem var(--mono);letter-spacing:.05em;text-transform:uppercase;box-shadow:0 0 8px rgba(0,0,0,.3)}
-.WYSOKI{background:#1E9E5E}.SREDNI{background:#B57A12}.NISKI{background:#C23548}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font-size:12px;font-weight:650;color:var(--muted);background:var(--bg);text-transform:none}
+th,td{text-align:left;vertical-align:top;padding:8px 8px;border-bottom:1px solid var(--line)}
+tr:hover td{background:#fafbfc}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700;letter-spacing:.03em}
+.WYSOKI{background:var(--ok-bg);color:var(--ok)}.SREDNI{background:var(--warn-bg);color:var(--warn)}.NISKI{background:var(--bad-bg);color:var(--bad)}
 dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0}
-dt{color:var(--mute)}dd{margin:0;word-break:break-word}
+dt{color:var(--muted)}dd{margin:0;word-break:break-word}
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
-pre{white-space:pre-wrap;word-break:break-word;font:.8rem var(--mono);background:#081030;border:1px solid var(--line);border-radius:8px;padding:10px;color:#BFD0FF}
+pre{white-space:pre-wrap;word-break:break-word;font:12px var(--mono);background:var(--bg);border:1px solid var(--line);border-radius:var(--r);padding:10px;color:var(--text)}
 canvas{border-radius:8px}
 canvas.heat{max-width:100%;height:auto}
-#pbar{background:var(--track)!important;border:1px solid var(--line);height:12px!important;border-radius:8px!important}
-#pbar>div{box-shadow:0 0 12px currentColor}
-#pct{font-family:var(--mono)}
-#totop{position:fixed;right:24px;bottom:24px;z-index:60;width:54px;height:54px;border-radius:50%;padding:0;font-size:1.4rem;background:rgba(10,16,48,.85);border:1.5px solid #9CC0FF;box-shadow:0 0 18px rgba(61,91,255,.5);display:none}
+#pbar{background:var(--bg-2)!important;height:8px!important;border-radius:99px!important}
+#pct,#ptxt{font-variant-numeric:tabular-nums}
+#totop{position:fixed;right:24px;bottom:24px;z-index:60;width:46px;height:46px;border-radius:50%;padding:0;font-size:18px;background:var(--surface);color:var(--text);border:1px solid var(--line);box-shadow:var(--shadow-md);display:none}
+#totop:hover{background:var(--bg-2)}
 #totop.show{display:block}
-dialog{background:var(--card2);color:var(--ink);border:1px solid var(--edge);border-radius:14px;box-shadow:0 0 40px rgba(61,91,255,.45)}
-dialog::backdrop{background:rgba(3,6,20,.7)}
-@media(max-width:1000px){.layout{grid-template-columns:1fr;padding:12px}#sidenav{display:none}#topbar .meta{display:none}}
-@media(max-width:600px){.slots{grid-template-columns:1fr}.grid{grid-template-columns:1fr 1fr}#topbar .tag{display:none}}
-@media print{.noprint,#topbar,#sidenav,#totop{display:none!important}body{background:#fff;color:#000}.layout{display:block}section{break-inside:avoid;background:#fff;box-shadow:none;border-color:#999}section::before,section::after{display:none}h2,h1{color:#000;text-shadow:none}}
+dialog{background:var(--surface);color:var(--text);border:1px solid var(--line)!important;border-radius:var(--r-lg)!important;box-shadow:var(--shadow-lg)}
+dialog::backdrop{background:rgba(17,24,39,.35)}
+/* mapa (pozycja i obszary) */
+#gmap{height:380px;border:1px solid var(--line);border-radius:12px;margin-top:6px;z-index:0}
+#gmap.leaflet-container{background:#e9edf1;cursor:crosshair;font-family:var(--font)}
+.leaflet-bar,.leaflet-control-layers{border:1px solid var(--line)!important;border-radius:10px!important;box-shadow:var(--shadow-md)!important;overflow:hidden}
+.gm-pos{font:12px var(--mono);background:rgba(255,255,255,.92);padding:3px 8px;border-radius:6px;border:1px solid var(--line)}
+.gm-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.gm-bar .on{background:var(--accent-bg);border-color:var(--accent-line);color:var(--accent)}
+@media(max-width:1000px){.layout{grid-template-columns:1fr;padding:14px}#sidenav{display:none}#topbar .meta{display:none}}
+@media(max-width:600px){.slots{grid-template-columns:1fr}.grid{grid-template-columns:1fr 1fr}#topbar{padding:8px 12px;gap:8px}#topbar .tag,#topbar .back span{display:none}section{padding:14px}#gmap{height:300px}}
+@media print{.noprint,#topbar,#sidenav,#totop{display:none!important}body{background:#fff;color:#000}.layout{display:block}section{break-inside:avoid;box-shadow:none;border-color:#999}}
 #lc{width:100%;height:auto;touch-action:none;cursor:crosshair;border:1px solid var(--line);margin-top:8px}
-.brush.on{outline:3px solid var(--amber)}
+.brush.on{outline:3px solid var(--accent)}
 </style>
 </head>
 <body>
 <div id="topbar" class="noprint">
-<div class="logo"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="#9CC0FF" stroke-width="1.6" aria-hidden="true"><circle cx="16" cy="16" r="13"/><ellipse cx="16" cy="16" rx="6" ry="13"/><path d="M3 16h26M5.5 9h21M5.5 23h21"/></svg>GeoLens</div>
-<div class="tag">Analiza terenu · infrastruktura · pogoda</div>
-<div class="live" id="livest" title="Połączenie z internetem (usługi zewnętrzne)"><i></i><span>LIVE</span></div>
+<a class="back" href="../"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span>Radlab tools</span></a>
+<div class="logo"><span class="brand-mark"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>GeoLens</div>
+<div class="tag">Teren · infrastruktura · pogoda</div>
+<div class="live" id="livest" title="Połączenie z internetem (usługi zewnętrzne)"><i></i><span>Online</span></div>
 <div class="sp"></div>
 <div class="meta"><div>Ostatnia analiza: <b id="lastrun">brak</b></div><div id="clock"></div></div>
 <button type="button" class="ib" id="tbsettings" title="Ustawienia silnika">⚙</button>
@@ -169,23 +180,28 @@ dialog::backdrop{background:rgba(3,6,20,.7)}
 </section>
 
 <section class="noprint">
-<h2>Dane ręczne (gdy brak w EXIF)</h2>
-<label class="f">Link do mapy odniesienia (Mapy.com, Google Maps lub OSM): środek widoku i zoom wyznaczają obszar wszystkich materiałów<input type="text" id="maplink" autocomplete="off" placeholder="https://mapy.com/pl/zakladni?x=18.81&y=52.17&z=8"></label>
-<label class="goal" style="border:0"><input type="checkbox" id="mapshot"><span>Materiał 1 to zrzut ekranu tej mapy (widok z góry, północ u góry, bez przycinania)<small>wtedy z linku wyliczę jego zasięg geograficzny W/S/E/N; nie zaznaczaj dla zdjęć i wideo</small></span></label>
-<div class="grid" style="grid-template-columns:1fr 2fr"><label class="f">Skala ekranu zrzutu (DPR)<input type="number" step="0.05" min="0.25" max="4" id="mapdpr" value="1"></label><div class="bar" style="align-items:end"><button type="button" class="sec" id="maplinkbtn">Wczytaj zasięg z linku</button></div></div>
-<p id="maplinkst" class="hint" role="status"></p>
-<div style="border:1px dashed var(--line);border-radius:6px;padding:8px 10px;margin:6px 0">
-<label class="f">…albo obszar z <b>Google Earth</b>: plik KML lub KMZ (zaznacz w Google Earth wielokąt, ścieżkę lub pinezkę i wybierz „Zapisz miejsce jako”)<input type="file" id="kmlfile" accept=".kml,.kmz"></label>
-<label class="goal" style="border:0"><input type="checkbox" id="kmlshot"><span>Materiał 1 to zrzut dokładnie tego obszaru (północ u góry)<small>wtedy aplikacja zna położenie każdego piksela; bez zaznaczenia obszar KML służy do pogody, wysokości i opisu terenu</small></span></label>
-<div class="bar"><button type="button" class="sec" id="kmlclear">Usuń obszar KML</button></div>
-<p id="kmlst" class="hint" role="status"></p></div>
-<label class="f">Miejsce / obszar zdjęcia (opcjonalnie, np. „Puszcza Notecka” lub „Kraków, Polska”): pomaga ustalić państwo, region i największą miejscowość<input type="text" id="vplace" autocomplete="off"></label>
-<div class="grid">
+<h2>Miejsce i czas</h2>
+<p class="hint" style="margin:0">Gdy materiał nie ma GPS ani georeferencji: kliknij miejsce na mapie. Tryb „Zaznacz obszar” (dwa kliknięcia: przeciwległe narożniki) wpisuje zasięg do „Obszarów zainteresowania” niżej.</p>
+<div id="gmap"></div>
+<div class="gm-bar"><button type="button" class="sec on" id="gmPick">Wskaż pozycję</button><button type="button" class="sec" id="gmBox">Zaznacz obszar</button><button type="button" class="sec" id="gmView">Obszar = widok mapy</button><button type="button" class="sec" id="gmFit">Pokaż wszystko</button><span class="hint" id="gmSt" role="status"></span></div>
+<div class="grid" style="margin-top:12px">
 <label class="f">Szerokość (°)<input type="number" step="any" id="lat"></label>
 <label class="f">Długość (°)<input type="number" step="any" id="lon"></label>
 <label class="f">Data i godzina<input type="datetime-local" id="when"></label>
 <label class="f">Strefa (UTC±h)<input type="number" step="0.5" id="tz" placeholder="np. 2"></label>
 </div>
+<label class="f" style="margin-top:10px">Nazwa miejsca (opcjonalnie, np. „Puszcza Notecka” lub „Kraków, Polska”): pomaga ustalić państwo, region i największą miejscowość<input type="text" id="vplace" autocomplete="off"></label>
+<details style="margin-top:12px"><summary>Inne źródła położenia: link do mapy, KML z Google Earth</summary>
+<label class="f">Link do mapy odniesienia (Mapy.com, Google Maps lub OSM): środek widoku i zoom wyznaczają obszar wszystkich materiałów<input type="text" id="maplink" autocomplete="off" placeholder="https://mapy.com/pl/zakladni?x=18.81&y=52.17&z=8"></label>
+<label class="goal" style="border:0"><input type="checkbox" id="mapshot"><span>Materiał 1 to zrzut ekranu tej mapy (widok z góry, północ u góry, bez przycinania)<small>wtedy z linku wyliczę jego zasięg geograficzny W/S/E/N; nie zaznaczaj dla zdjęć i wideo</small></span></label>
+<div class="grid" style="grid-template-columns:1fr 2fr"><label class="f">Skala ekranu zrzutu (DPR)<input type="number" step="0.05" min="0.25" max="4" id="mapdpr" value="1"></label><div class="bar" style="align-items:end"><button type="button" class="sec" id="maplinkbtn">Wczytaj zasięg z linku</button></div></div>
+<p id="maplinkst" class="hint" role="status"></p>
+<div style="border:1px dashed var(--line-2);border-radius:10px;padding:10px 12px;margin:8px 0">
+<label class="f">…albo obszar z <b>Google Earth</b>: plik KML lub KMZ (zaznacz w Google Earth wielokąt, ścieżkę lub pinezkę i wybierz „Zapisz miejsce jako”)<input type="file" id="kmlfile" accept=".kml,.kmz"></label>
+<label class="goal" style="border:0"><input type="checkbox" id="kmlshot"><span>Materiał 1 to zrzut dokładnie tego obszaru (północ u góry)<small>wtedy aplikacja zna położenie każdego piksela; bez zaznaczenia obszar KML służy do pogody, wysokości i opisu terenu</small></span></label>
+<div class="bar"><button type="button" class="sec" id="kmlclear">Usuń obszar KML</button></div>
+<p id="kmlst" class="hint" role="status"></p></div>
+</details>
 </section>
 
 <section class="noprint" id="aoiSec">
@@ -2198,13 +2214,13 @@ let aoiPut = null;
   aoiPut = (name, bb) => { const i = AOI.findIndex(a => a.name === name); if (i >= 0) AOI[i].bb = bb; else { if (AOI.length >= 10) AOI.shift(); AOI.push({ name, bb }); } save(); draw(); };
   const around = (lat, lon) => { const km = Math.max(0.5, Math.min(50, parseFloat($('#aoikm').value) || 5)), dl = km / 111.32, dn = km / (111.32 * Math.cos(lat * rad)); return [lon - dn, lat - dl, lon + dn, lat + dl]; };
   const pos = () => { const la = parseFloat($('#lat').value), lo = parseFloat($('#lon').value); if (Number.isFinite(la) && Number.isFinite(lo)) return [la, lo, 'pola Szerokość/Długość']; const s = slots[0]; if (Number.isFinite(s?.exif?.latitude)) return [s.exif.latitude, s.exif.longitude, 'EXIF materiału 1']; if (s?.geo?.lat != null) return [s.geo.lat, s.geo.lon, 'GeoTIFF materiału 1']; return null; };
-  const draw = () => $('#aoilist').replaceChildren(...(AOI.length ? AOI.map((a, i) => el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:5px 0;border-bottom:1px solid var(--line)' },
+  const draw = () => { gmSync(); return $('#aoilist').replaceChildren(...(AOI.length ? AOI.map((a, i) => el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:5px 0;border-bottom:1px solid var(--line)' },
     el('b', { text: a.name }), el('span', { class: 'hint', text: 'W/S/E/N ' + a.bb.map(v => v.toFixed(4)).join(', ') + ' · ok. ' + hav(a.bb[1], a.bb[0], a.bb[1], a.bb[2]).toFixed(1) + ' × ' + hav(a.bb[1], a.bb[0], a.bb[3], a.bb[0]).toFixed(1) + ' km · punktów pogody: ' + aoiPoints(a.bb).length }),
     el('button', { type: 'button', class: 'sec', text: 'Do pól', title: 'Wpisz zasięg do pól powyżej (np. żeby poprawić)', onclick: () => { $('#aoiname').value = a.name; put(a.bb); } }),
-    el('button', { type: 'button', class: 'sec', text: 'Usuń', onclick: () => { AOI.splice(i, 1); save(); draw(); } }))) : [el('p', { class: 'hint', text: 'Brak obszarów. Wpisz zasięg albo wypełnij go jednym z przycisków i kliknij „Dodaj obszar”.' })]));
+    el('button', { type: 'button', class: 'sec', text: 'Usuń', onclick: () => { AOI.splice(i, 1); save(); draw(); } }))) : [el('p', { class: 'hint', text: 'Brak obszarów. Wpisz zasięg albo wypełnij go jednym z przycisków i kliknij „Dodaj obszar”.' })])); };
   $('#aoifromlink').onclick = () => { applyMapLink(); const bb = manualBBox(); if (bb) { put(bb); return st('Zasięg skopiowany z pól „Wektory” (W/S/E/N).'); } const L1 = parseMapLink($('#maplink').value); if (L1) { put(around(L1.lat, L1.lon)); return st('Zasięg: ± ' + $('#aoikm').value + ' km wokół środka widoku mapy z linku.'); } st('Brak linku do mapy i zasięgu w polach „Wektory”.'); };
   $('#aoifromtif').onclick = () => { const bb = slots[0]?.geo?.bbox; if (!bb) return st('Materiał 1 nie jest GeoTIFF z georeferencją.'); put(bb); st('Zasięg skopiowany z GeoTIFF materiału 1.'); };
-  $('#aoifrompos').onclick = () => { const p = pos(); if (!p) return st('Brak pozycji: wpisz Szerokość i Długość w danych ręcznych, wczytaj zdjęcie z GPS lub GeoTIFF.'); put(around(p[0], p[1])); st('Zasięg: ± ' + $('#aoikm').value + ' km wokół pozycji (' + p[2] + ').'); };
+  $('#aoifrompos').onclick = () => { const p = pos(); if (!p) return st('Brak pozycji: kliknij na mapie albo wpisz Szerokość i Długość w sekcji „Miejsce i czas”, wczytaj zdjęcie z GPS lub GeoTIFF.'); put(around(p[0], p[1])); st('Zasięg: ± ' + $('#aoikm').value + ' km wokół pozycji (' + p[2] + ').'); };
   $('#aoiadd').onclick = () => {
     const bb = ['aoiw', 'aois', 'aoie', 'aoin'].map(id => parseFloat(String($('#' + id).value).replace(',', '.')));
     if (!bb.every(Number.isFinite)) return st('Uzupełnij wszystkie cztery współrzędne (stopnie dziesiętne).');
@@ -2606,7 +2622,7 @@ async function autoPos(a, files, computed) { // pozycja i zasięg w kolejności 
 async function autoEnv(a, files, computed, warns) {
   FC = null; ELV = null; $('#fcout').replaceChildren(); $('#elvout').replaceChildren(); // nie przenoś danych z poprzedniej analizy
   let P; try { P = await autoPos(a, files, computed); } catch { P = null; }
-  if (!P) { warns.push('Prognozy pogody i wysokości nie dołączono: nie da się ustalić położenia obrazu (brak GPS w EXIF, GeoTIFF, linku do mapy, współrzędnych, a model nie wskazał miejsca). Wklej link do mapy lub wpisz miejsce w danych ręcznych.'); return; }
+  if (!P) { warns.push('Prognozy pogody i wysokości nie dołączono: nie da się ustalić położenia obrazu (brak GPS w EXIF, GeoTIFF, linku do mapy, współrzędnych, a model nie wskazał miejsca). Kliknij miejsce na mapie albo wpisz je w sekcji „Miejsce i czas”.'); return; }
   let bb = P.bb; if (!bb) { const km = Math.max(0.5, Math.min(50, parseFloat($('#aoikm').value) || 5)), dl = km / 111.32, dn = km / (111.32 * Math.cos(P.lat * rad)); bb = [P.lon - dn, P.lat - dl, P.lon + dn, P.lat + dl]; }
   const name = 'Obszar z analizy (' + (files[0]?.name || 'materiał 1').slice(0, 40) + ')', area = { name, bb };
   aoiPut && aoiPut(name, bb);
@@ -2812,18 +2828,18 @@ async function serPdf() {
 (function initChrome() {
   const sec = q => { const e = typeof q === 'function' ? q() : document.querySelector(q); return e ? (e.closest('section') || e) : null; };
   const items = [
-    ['Ustawienia silnika', '#settings', '#9CC0FF'],
-    ['Materiał', () => [...document.querySelectorAll('h2')].find(h => /^Materiał/.test(h.textContent)), '#38E1FF'],
-    ['Cele analizy', () => [...document.querySelectorAll('h2')].find(h => /^Co przeanalizować/.test(h.textContent)), '#E8C46A'],
-    ['Oznaczenia ręczne', '#annd', '#FF8A5B'],
-    ['Dane ręczne / KML', () => [...document.querySelectorAll('h2')].find(h => /^Dane ręczne/.test(h.textContent)), '#B98CFF'],
-    ['Obszary i pogoda', '#aoiSec', '#2BD47D', () => AOI.length],
-    ['Uczenie wzorców', '#learnSec', '#5B8CFF'],
-    ['Tryb seryjny', '#serSec', '#FF5AC8', () => SER.items.length],
-    ['Analiza i wyniki', '#go', '#4C7DFF'],
-    ['Prognoza pogody', '#fcout', '#38E1FF', () => FC ? FC.h + ' h' : ''],
-    ['Wysokości terenu', '#elvout', '#E8A93A', () => ELV ? '✓' : ''],
-    ['Raport serii', '#serout', '#FF5A6E', () => SER.results.length || '']
+    ['Ustawienia silnika', '#settings', '#94a3b8'],
+    ['Materiał', () => [...document.querySelectorAll('h2')].find(h => /^Materiał/.test(h.textContent)), '#2563eb'],
+    ['Cele analizy', () => [...document.querySelectorAll('h2')].find(h => /^Co przeanalizować/.test(h.textContent)), '#2563eb'],
+    ['Oznaczenia ręczne', '#annd', '#94a3b8'],
+    ['Miejsce i czas (mapa)', () => [...document.querySelectorAll('h2')].find(h => /^Miejsce i czas/.test(h.textContent)), '#2563eb'],
+    ['Obszary i pogoda', '#aoiSec', '#15803d', () => AOI.length],
+    ['Uczenie wzorców', '#learnSec', '#94a3b8'],
+    ['Tryb seryjny', '#serSec', '#94a3b8', () => SER.items.length],
+    ['Analiza i wyniki', '#go', '#2563eb'],
+    ['Prognoza pogody', '#fcout', '#15803d', () => FC ? FC.h + ' h' : ''],
+    ['Wysokości terenu', '#elvout', '#a15c00', () => ELV ? '✓' : ''],
+    ['Raport serii', '#serout', '#c62828', () => SER.results.length || '']
   ];
   const nav = $('#sidenav'), links = [];
   items.forEach(([name, q, col, cnt]) => { const a = el('a', { href: '#' }, el('i', { style: 'background:' + col + ';color:' + col }), el('span', { text: name }), el('em', { text: '' }));
@@ -2832,7 +2848,7 @@ async function serPdf() {
   const refresh = () => {
     links.forEach(L => { const t = sec(L.q), v = L.cnt ? L.cnt() : ''; L.a.style.display = t && (t.tagName !== 'DIV' || t.childElementCount) ? '' : 'none'; const em = L.a.querySelector('em'); em.textContent = v === 0 ? '0' : (v || ''); em.style.display = v === '' || v == null ? 'none' : ''; });
     let cur = null; links.forEach(L => { const t = sec(L.q); if (t && t.getBoundingClientRect().top < 140) cur = L; }); links.forEach(L => L.a.classList.toggle('on', L === cur));
-    const lv = $('#livest'); lv.classList.toggle('off', !navigator.onLine); lv.querySelector('span').textContent = navigator.onLine ? 'LIVE' : 'OFFLINE';
+    const lv = $('#livest'); lv.classList.toggle('off', !navigator.onLine); lv.querySelector('span').textContent = navigator.onLine ? 'Online' : 'Offline';
     const now = new Date(); $('#clock').textContent = now.toLocaleDateString('pl-PL') + ' ' + now.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }) + ' · ' + now.toISOString().slice(11, 16) + 'Z';
     const at = report?.wygenerowano || FC?.at || ELV?.at; if (at) { const m = Math.round((Date.now() - new Date(at)) / 6e4); $('#lastrun').textContent = m < 1 ? 'przed chwilą' : m + ' min temu'; }
     $('#totop').classList.toggle('show', scrollY > 600);
@@ -2841,6 +2857,53 @@ async function serPdf() {
   setInterval(refresh, 2000); refresh();
   $('#totop').onclick = () => scrollTo({ top: 0, behavior: 'smooth' });
   $('#tbsettings').onclick = () => { const d = $('#settings'); if (d) { d.open = true; scrollTo({ top: d.getBoundingClientRect().top + scrollY - 80, behavior: 'smooth' }); } };
+})();
+// ---------- Mapa: pozycja i obszary zainteresowania ----------
+var GM = null; // var: gmSync() bywa wywołane przez listę obszarów, zanim ten kod się wykona
+function gmSync() { if (GM) GM.sync(); }
+(function initGeoMap() {
+  if (!window.L || !$('#gmap')) return;
+  const map = L.map('gmap', { zoomSnap: 0.5, worldCopyJump: true }).setView([52, 19.4], 6);
+  const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+  const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+  const sat = L.tileLayer(ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imagery © Esri, Maxar' });
+  const topo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: '© OpenTopoMap, © OSM' });
+  const shade = L.tileLayer(ESRI + 'Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, maxNativeZoom: 16, opacity: .45, attribution: 'Hillshade © Esri' });
+  L.control.layers({ 'OSM': osm, 'Zdjęcia satelitarne (Esri)': sat, 'OpenTopoMap': topo }, { 'Cieniowanie terenu': shade }, { collapsed: true }).addTo(map);
+  L.control.scale({ imperial: false }).addTo(map);
+  const posBox = L.control({ position: 'bottomleft' }); posBox.onAdd = () => { const d = L.DomUtil.create('div', 'gm-pos'); d.textContent = 'MGRS'; return d; }; posBox.addTo(map);
+  map.on('mousemove', e => { try { posBox.getContainer().textContent = toMGRS(e.latlng.lat, e.latlng.lng, 5); } catch {} });
+  const lay = L.layerGroup().addTo(map), st = t => { $('#gmSt').textContent = t; };
+  let mode = 'pick', corner = null, tmp = null;
+  const setMode = m => { mode = m; corner = null; if (tmp) { map.removeLayer(tmp); tmp = null; } $('#gmPick').classList.toggle('on', m === 'pick'); $('#gmBox').classList.toggle('on', m === 'box');
+    st(m === 'box' ? 'Kliknij pierwszy narożnik obszaru.' : ''); };
+  const put = bb => { ['aoiw', 'aois', 'aoie', 'aoin'].forEach((id, i) => { $('#' + id).value = bb[i].toFixed(5); }); };
+  const fire = id => $('#' + id).dispatchEvent(new Event('change', { bubbles: true }));
+  map.on('click', e => {
+    const { lat, lng } = e.latlng, lon = ((lng + 540) % 360) - 180;
+    if (mode === 'pick') { $('#lat').value = lat.toFixed(6); $('#lon').value = lon.toFixed(6); fire('lat'); fire('lon'); sync(); st('Pozycja: ' + toMGRS(lat, lon, 5) + '. Wypełnij obszar przyciskiem „Wypełnij wokół pozycji” albo zaznacz go na mapie.'); return; }
+    if (!corner) { corner = [lat, lon]; st('Kliknij przeciwległy narożnik.'); return; }
+    const bb = [Math.min(corner[1], lon), Math.min(corner[0], lat), Math.max(corner[1], lon), Math.max(corner[0], lat)]; corner = null;
+    put(bb); sync(); st('Zasięg wpisany w „Obszary zainteresowania”: nadaj nazwę i kliknij „Dodaj obszar”.'); $('#aoiname').focus({ preventScroll: true });
+  });
+  map.on('mousemove', e => { if (mode !== 'box' || !corner) return; const b = L.latLngBounds(corner, e.latlng); if (tmp) tmp.setBounds(b); else tmp = L.rectangle(b, { color: '#2563eb', weight: 1.5, dashArray: '4 4', fillOpacity: .06, interactive: false }).addTo(map); });
+  const fieldBB = () => { const bb = ['aoiw', 'aois', 'aoie', 'aoin'].map(id => parseFloat(String($('#' + id).value).replace(',', '.'))); return bb.every(Number.isFinite) && bb[2] > bb[0] && bb[3] > bb[1] ? bb : null; };
+  const rect = (bb, o) => L.rectangle([[bb[1], bb[0]], [bb[3], bb[2]]], o);
+  function sync() {
+    lay.clearLayers(); if (tmp && !corner) { map.removeLayer(tmp); tmp = null; }
+    AOI.forEach(a => rect(a.bb, { color: '#15803d', weight: 2, fillOpacity: .07 }).bindTooltip(a.name, { permanent: true, direction: 'top', className: 'gm-pos' }).addTo(lay));
+    const fb = fieldBB(); if (fb && !AOI.some(a => a.bb.every((v, i) => Math.abs(v - fb[i]) < 1e-6))) rect(fb, { color: '#2563eb', weight: 1.5, dashArray: '5 4', fillOpacity: .05 }).bindTooltip('nowy obszar (niezapisany)', { direction: 'top' }).addTo(lay);
+    const la = parseFloat($('#lat').value), lo = parseFloat($('#lon').value);
+    if (Number.isFinite(la) && Number.isFinite(lo)) L.circleMarker([la, lo], { radius: 7, color: '#fff', weight: 2, fillColor: '#2563eb', fillOpacity: 1 }).bindTooltip('Pozycja · ' + toMGRS(la, lo, 5)).addTo(lay);
+  }
+  const fit = () => { const g = L.featureGroup(lay.getLayers()); if (g.getLayers().length) map.fitBounds(g.getBounds().pad(.25), { maxZoom: 14 }); };
+  $('#gmPick').onclick = () => setMode('pick'); $('#gmBox').onclick = () => setMode(mode === 'box' ? 'pick' : 'box');
+  $('#gmView').onclick = () => { const b = map.getBounds(); put([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]); sync(); st('Zasięg widoku wpisany w „Obszary zainteresowania”: nadaj nazwę i kliknij „Dodaj obszar”.'); };
+  $('#gmFit').onclick = fit;
+  ['lat', 'lon', 'aoiw', 'aois', 'aoie', 'aoin'].forEach(id => $('#' + id).addEventListener('input', sync));
+  ['aoifromlink', 'aoifromtif', 'aoifrompos', 'aoiadd'].forEach(id => $('#' + id).addEventListener('click', () => setTimeout(sync, 50)));
+  GM = { map, sync }; sync(); if (lay.getLayers().length) fit();
+  new IntersectionObserver(es => es.forEach(e => e.isIntersecting && map.invalidateSize())).observe($('#gmap'));
 })();
 // ---------- Tryb: jeden materiał / porównanie ----------
 function applyMode() {
